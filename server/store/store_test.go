@@ -1,0 +1,287 @@
+package store
+
+import (
+	"errors"
+	"path/filepath"
+	"testing"
+)
+
+type fixture struct {
+	*Store
+	t *testing.T
+}
+
+func open(t *testing.T) fixture {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return fixture{s, t}
+}
+
+func (f fixture) ok(err error) {
+	f.t.Helper()
+	if err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f fixture) refused(err error) {
+	f.t.Helper()
+	var invalid Invalid
+	if !errors.As(err, &invalid) {
+		f.t.Fatalf("want a refusal, got %v", err)
+	}
+}
+
+func (f fixture) place(name string, parent int64) int64 {
+	f.t.Helper()
+	in := LocationInput{Name: name}
+	if parent != 0 {
+		in.ParentID = &parent
+	}
+	id, err := f.CreateLocation(in)
+	f.ok(err)
+	return id
+}
+
+func (f fixture) item(in ItemInput) int64 {
+	f.t.Helper()
+	id, err := f.CreateItem("test", in)
+	f.ok(err)
+	return id
+}
+
+func (f fixture) total(id int64, want float64) ItemDetail {
+	f.t.Helper()
+	d, err := f.Item(id)
+	f.ok(err)
+	if d.Total != want {
+		f.t.Fatalf("total = %v, want %v", d.Total, want)
+	}
+	return d
+}
+
+func num(v float64) *float64 { return &v }
+
+func TestBoxHoldsDifferentItems(t *testing.T) {
+	f := open(t)
+	room := f.place("Hobbyraum", 0)
+	box := f.place("Box 1", f.place("Oberes Fach", f.place("Schrank", room)))
+	f.item(ItemInput{Name: "Mini-Drohne", LocationID: &box, Qty: 1})
+	f.item(ItemInput{Name: "Bremsbeläge", LocationID: &box, Qty: 2})
+
+	d, err := f.Location(box)
+	f.ok(err)
+	if len(d.Contents) != 2 || d.Contents[0].Name != "Bremsbeläge" || d.Contents[0].Qty != 2 {
+		t.Fatalf("contents = %+v", d.Contents)
+	}
+	if len(d.Path) != 4 || d.Path[0].Name != "Hobbyraum" || d.Path[3].Name != "Box 1" {
+		t.Fatalf("path = %+v", d.Path)
+	}
+}
+
+func TestTotalSpansPlaces(t *testing.T) {
+	f := open(t)
+	a, b := f.place("Box 1", 0), f.place("Keller", 0)
+	id := f.item(ItemInput{Name: "Schlauch", LocationID: &a, Qty: 2})
+	f.ok(f.Add("test", id, b, 3))
+	if d := f.total(id, 5); len(d.Places) != 2 {
+		t.Fatalf("places = %+v", d.Places)
+	}
+}
+
+func TestTakingMoreThanThereIs(t *testing.T) {
+	f := open(t)
+	a := f.place("Box 1", 0)
+	id := f.item(ItemInput{Name: "Schlauch", LocationID: &a, Qty: 2})
+	f.refused(f.Add("test", id, a, -3))
+	f.total(id, 2)
+}
+
+func TestDecimalsStayExact(t *testing.T) {
+	f := open(t)
+	a := f.place("Box 1", 0)
+	id := f.item(ItemInput{Name: "Litze", Unit: "m", LocationID: &a, Qty: 0.3})
+	for range 3 {
+		f.ok(f.Add("test", id, a, -0.1))
+	}
+	if d := f.total(id, 0); len(d.Places) != 0 {
+		t.Fatalf("places = %+v", d.Places)
+	}
+}
+
+func TestReorderOnlyWithMinimum(t *testing.T) {
+	f := open(t)
+	a := f.place("Box 1", 0)
+	f.item(ItemInput{Name: "Drohne", LocationID: &a, Qty: 1})
+	f.item(ItemInput{Name: "Leeres Ding"})
+	pads := f.item(ItemInput{Name: "Bremsbeläge", MinQty: num(1), LocationID: &a, Qty: 2})
+	glue := f.item(ItemInput{Name: "Kleber", Counting: Rough, MinQty: num(1), LocationID: &a, Qty: 2})
+
+	names := func() (out string) {
+		items, err := f.Reorder()
+		f.ok(err)
+		for _, i := range items {
+			out += i.Name + ";"
+		}
+		return
+	}
+	if got := names(); got != "" {
+		t.Fatalf("reorder = %q", got)
+	}
+	f.ok(f.Add("test", pads, a, -1))
+	f.ok(f.Set("test", glue, a, 1))
+	if got := names(); got != "Bremsbeläge;Kleber;" {
+		t.Fatalf("reorder = %q", got)
+	}
+}
+
+func TestInventoryIsAllOrNothing(t *testing.T) {
+	f := open(t)
+	a := f.place("Box 1", 0)
+	x := f.item(ItemInput{Name: "A", LocationID: &a, Qty: 5})
+	y := f.item(ItemInput{Name: "B", LocationID: &a, Qty: 5})
+	z := f.item(ItemInput{Name: "C"})
+	f.refused(f.Inventory("test", a, []Count{{x, 4}, {y, -1}}))
+	f.total(x, 5)
+	f.ok(f.Inventory("test", a, []Count{{x, 4}, {y, 5}, {z, 1}}))
+	d := f.total(x, 4)
+	if d.Movements[0].Kind != "inventory" || d.Movements[0].Delta != -1 {
+		t.Fatalf("movement = %+v", d.Movements[0])
+	}
+	if d := f.total(y, 5); len(d.Movements) != 1 {
+		t.Fatalf("an unchanged count must not leave a movement: %+v", d.Movements)
+	}
+	f.total(z, 1)
+}
+
+func TestUndo(t *testing.T) {
+	f := open(t)
+	a := f.place("Box 1", 0)
+	id := f.item(ItemInput{Name: "A", LocationID: &a, Qty: 5})
+	f.ok(f.Add("test", id, a, -2))
+	take := f.total(id, 3).Movements[0].ID
+	f.ok(f.Undo("test", take))
+	f.total(id, 5)
+	f.refused(f.Undo("test", take))
+	f.ok(f.Add("test", id, a, -1))
+	first := f.total(id, 4).Movements
+	f.refused(f.Undo("test", first[len(first)-1].ID))
+}
+
+func TestMove(t *testing.T) {
+	f := open(t)
+	a, b := f.place("Box 1", 0), f.place("Box 2", 0)
+	id := f.item(ItemInput{Name: "A", LocationID: &a, Qty: 5})
+	f.refused(f.Move("test", id, a, b, 6))
+	f.refused(f.Move("test", id, a, b, -1))
+	f.refused(f.Move("test", id, a, a, 1))
+	f.ok(f.Move("test", id, a, b, 2))
+	if d := f.total(id, 5); d.Places[0].Qty != 3 || d.Places[1].Qty != 2 {
+		t.Fatalf("places = %+v", d.Places)
+	}
+}
+
+func TestChangingCountingKeepsWhatIsThere(t *testing.T) {
+	f := open(t)
+	a := f.place("Box 1", 0)
+	id := f.item(ItemInput{Name: "Schrauben", LocationID: &a, Qty: 120})
+	f.ok(f.UpdateItem(id, ItemInput{Name: "Schrauben", Counting: Rough}))
+	d := f.total(id, 2)
+	f.refused(f.Undo("test", d.Movements[0].ID))
+	f.refused(f.Set("test", id, a, 5))
+}
+
+func TestLocationRules(t *testing.T) {
+	f := open(t)
+	room := f.place("Hobbyraum", 0)
+	shelf := f.place("Regal", room)
+	box := f.place("Box", shelf)
+	f.refused(f.UpdateLocation(room, LocationInput{Name: "Hobbyraum", ParentID: &box}))
+	f.refused(f.UpdateLocation(box, LocationInput{Name: "Box", ParentID: &box}))
+	f.refused(f.DeleteLocation(shelf))
+
+	id := f.item(ItemInput{Name: "A", LocationID: &box, Qty: 1})
+	f.refused(f.DeleteLocation(box))
+	f.ok(f.Add("test", id, box, -1))
+	f.ok(f.DeleteLocation(box))
+	if m := f.total(id, 0).Movements; len(m) != 2 || m[0].Location != nil {
+		t.Fatalf("history must survive the place: %+v", m)
+	}
+}
+
+func TestSearch(t *testing.T) {
+	f := open(t)
+	id := f.item(ItemInput{Name: "Öl für die Kette", Tags: []string{"Bike"}})
+	f.item(ItemInput{Name: "Kettenschloss"})
+	d, err := f.Item(id)
+	f.ok(err)
+	for query, want := range map[string]int{"öl": 1, "ÖL BIKE": 1, "kette": 2, "kette bike": 1, "%": 0, "": 2, d.Code: 1} {
+		items, err := f.Items(query)
+		f.ok(err)
+		if len(items) != want {
+			t.Errorf("%q: %d hits, want %d", query, len(items), want)
+		}
+	}
+	target, err := f.Resolve(" " + d.Code + " ")
+	f.ok(err)
+	if target != (Target{"item", id}) {
+		t.Fatalf("target = %+v", target)
+	}
+}
+
+func TestUsersAndSessions(t *testing.T) {
+	f := open(t)
+	_, err := f.CreateUser("Anna", "zu kurz", true)
+	f.refused(err)
+	u, err := f.CreateUser("Anna", "ein gutes Passwort", true)
+	f.ok(err)
+	_, err = f.CreateUser("Ben", "ein gutes Passwort", true)
+	f.refused(err)
+	_, err = f.CreateUser("ANNA", "ein gutes Passwort", false)
+	f.refused(err)
+	f.refused(f.DeleteUser(u.ID))
+
+	if _, err := f.Authenticate("anna", "falsch"); err != ErrLogin {
+		t.Fatal(err)
+	}
+	if _, err := f.Authenticate("niemand", "falsch"); err != ErrLogin {
+		t.Fatal(err)
+	}
+	_, err = f.Authenticate("anna", "ein gutes Passwort")
+	f.ok(err)
+	token, _, err := f.NewSession(u.ID)
+	f.ok(err)
+	_, err = f.Session(token)
+	f.ok(err)
+	f.ok(f.SetPassword("Anna", "noch ein Passwort"))
+	if _, err := f.Session(token); err != ErrNotFound {
+		t.Fatal("a new password must end old sessions")
+	}
+}
+
+func TestPhotosAndBackup(t *testing.T) {
+	f := open(t)
+	id := f.item(ItemInput{Name: "A"})
+	_, err := f.SetPhoto("items", id, []byte("<html>"))
+	f.refused(err)
+	name, err := f.SetPhoto("items", id, []byte("\xff\xd8\xff\xe0 jpeg"))
+	f.ok(err)
+	if _, ok := f.PhotoPath(name); !ok {
+		t.Fatal(name)
+	}
+	if _, ok := f.PhotoPath("../kruschtelkiste.db"); ok {
+		t.Fatal("path traversal")
+	}
+
+	dir := t.TempDir()
+	f.ok(f.Backup(filepath.Join(dir, "kruschtelkiste.db")))
+	copied, err := Open(dir)
+	f.ok(err)
+	defer copied.Close()
+	if items, _ := copied.Items(""); len(items) != 1 {
+		t.Fatal("backup is incomplete")
+	}
+}

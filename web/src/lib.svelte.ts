@@ -1,0 +1,121 @@
+export type Ref = { id: number; name: string }
+export type Location = {
+  id: number; parent_id: number | null; name: string; notes: string; code: string; photo: string; items: number
+}
+export type Item = {
+  id: number; name: string; notes: string; tags: string[]; unit: string; counting: 'exact' | 'rough'
+  min_qty: number | null; code: string; photo: string; total: number; low: boolean
+}
+export type Content = Item & { qty: number }
+export type Place = { location_id: number; path: Ref[]; qty: number }
+export type ItemWithPlaces = Item & { places: Place[] }
+export type Movement = {
+  id: number; at: string; user: string; location: Ref | null; kind: string; delta: number; qty_after: number; undone: boolean
+}
+export type ItemDetail = ItemWithPlaces & { movements: Movement[] }
+export type LocationDetail = Location & { path: Ref[]; children: Location[]; contents: Content[] }
+export type User = { id: number; name: string }
+
+export const app = $state({
+  path: location.pathname,
+  user: null as User | null,
+  setup: false,
+  message: '',
+  problem: false,
+})
+
+export function go(path: string, replace = false) {
+  history[replace ? 'replaceState' : 'pushState'](null, '', path)
+  app.path = location.pathname
+  scrollTo(0, 0)
+}
+
+let timer: ReturnType<typeof setTimeout>
+export function say(message: string, problem = false) {
+  app.message = message
+  app.problem = problem
+  clearTimeout(timer)
+  timer = setTimeout(() => (app.message = ''), problem ? 6000 : 2500)
+}
+
+export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch('/api' + path, {
+      method,
+      body: body === undefined || body instanceof Blob ? (body as Blob | undefined) : JSON.stringify(body),
+    })
+  } catch {
+    throw new Error('Der Server ist nicht erreichbar.')
+  }
+  const data = res.headers.get('Content-Type')?.startsWith('application/json') ? await res.json() : null
+  if (res.ok) return data as T
+  if (res.status === 401 && path !== '/login') app.user = null
+  throw new Error(data?.error ?? `Der Server antwortet mit Fehler ${res.status}.`)
+}
+
+/** Runs an action and shows its error, if any. Returns whether it worked. */
+export async function attempt(action: () => Promise<unknown>, done = ''): Promise<boolean> {
+  try {
+    await action()
+    if (done) say(done)
+    return true
+  } catch (e) {
+    say((e as Error).message, true)
+    return false
+  }
+}
+
+export const levels = ['leer', 'wenig', 'voll']
+
+const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 })
+
+export function amount(item: Pick<Item, 'counting' | 'unit'>, qty: number): string {
+  return item.counting === 'rough' ? levels[qty] : `${number.format(qty)} ${item.unit}`
+}
+
+/** Reads a quantity the way people type it here, with a comma or a point. */
+export function parseQty(text: string): number | null {
+  const clean = text.trim().replace(',', '.')
+  return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : null
+}
+
+export const showQty = (qty: number) => String(qty).replace('.', ',')
+
+export const pathText = (path: Ref[]) => path.map((p) => p.name).join(' → ')
+
+/** Lists all places in tree order, with their depth and full path. */
+export function tree(all: Location[]) {
+  const byParent = Map.groupBy(all, (l) => l.parent_id)
+  const out: { place: Location; depth: number; path: string }[] = []
+  const walk = (parent: number | null, depth: number, prefix: string) => {
+    for (const place of byParent.get(parent) ?? []) {
+      const path = prefix + place.name
+      out.push({ place, depth, path })
+      walk(place.id, depth + 1, path + ' → ')
+    }
+  }
+  walk(null, 0, '')
+  return out
+}
+
+/** Scales a photo down before upload; phones otherwise send several megabytes. */
+export async function shrink(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode().catch(() => {
+      throw new Error('Dieses Bild lässt sich nicht öffnen.')
+    })
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(img.naturalWidth * scale)
+    canvas.height = Math.round(img.naturalHeight * scale)
+    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return await new Promise((ok, no) =>
+      canvas.toBlob((b) => (b ? ok(b) : no(new Error('Das Foto konnte nicht verkleinert werden.'))), 'image/jpeg', 0.85))
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}

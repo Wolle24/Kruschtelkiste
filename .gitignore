@@ -1,0 +1,6 @@
+node_modules/
+/server/web/*
+!/server/web/.gitkeep
+/server/data/
+/server/kruschtelkiste
+.DS_Store

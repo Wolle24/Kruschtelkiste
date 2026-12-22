@@ -1,0 +1,68 @@
+# Kruschtelkiste
+
+Eine kleine Lagerverwaltung für Hobbyraum und Wohnung: Was liegt in welcher Box, wie viel ist noch da, und was muss nachbestellt werden?
+
+*A small self-hosted inventory for your hobby room. The interface is in German.*
+
+## Was sie kann
+
+- Orte beliebig verschachteln, etwa Hobbyraum → Schrank → Oberes Fach → Box 1
+- Verschiedene Artikel in einer Box, derselbe Artikel in mehreren Boxen
+- Mengen buchen, umlagern und rückgängig machen, auf Wunsch nur grob: voll, wenig, leer
+- Inventarmodus: Inhalt einer Box durchgehen und Abweichungen gesammelt speichern
+- Nachbestellliste für Artikel, bei denen du einen Mindestbestand einträgst
+- Fotos, Schlagwörter und eine Suche über alles
+
+Etikettendruck und eine iOS-App sind geplant. Jeder Ort und jeder Artikel hat schon einen festen Kurzcode; `/o/KURZCODE` öffnet ihn.
+
+## Starten
+
+```sh
+git clone https://github.com/Wolle24/kruschtelkiste.git
+cd kruschtelkiste
+docker compose up -d --build
+docker compose logs
+```
+
+Im Log steht ein Einrichtungscode. Öffne `http://DEIN-SERVER:8080` und lege damit den ersten Benutzer an. Solange es keinen Benutzer gibt, entsteht bei jedem Start ein neuer Code.
+
+Von außen sollte die App nur über HTTPS erreichbar sein, zum Beispiel über einen Cloudflare Tunnel auf Port 8080.
+
+| Umgebungsvariable | Vorgabe | Bedeutung |
+| --- | --- | --- |
+| `KRUSCHTEL_ADDR` | `:8080` | Adresse und Port im Container |
+| `KRUSCHTEL_DATA` | `/data` | Ordner für Datenbank und Fotos |
+
+### Sichern
+
+Die Datenbank ist eine SQLite-Datei. Dieser Aufruf schreibt im laufenden Betrieb eine saubere Kopie, danach holst du sie zusammen mit den Fotos aus dem Container:
+
+```sh
+docker compose exec kruschtelkiste /kruschtelkiste backup /data/sicherung-$(date +%F).db
+docker compose cp kruschtelkiste:/data ./sicherung
+```
+
+Zum Wiederherstellen legst du die Sicherungsdatei als `kruschtelkiste.db` und den Ordner `photos` in ein leeres Datenverzeichnis.
+
+### Passwort vergessen
+
+```sh
+docker compose exec -T kruschtelkiste /kruschtelkiste password NAME
+```
+
+Dann das neue Passwort eintippen und mit Strg+D abschließen.
+
+## Entwickeln
+
+Du brauchst Go 1.27 und Node 22.
+
+```sh
+cd server && go run .          # API auf Port 8080
+cd web && npm ci && npm run dev  # Oberfläche mit Live-Reload
+```
+
+Tests: `go test ./...` in `server`, `npm run check` in `web`.
+
+## Lizenz
+
+[MIT](LICENSE)
