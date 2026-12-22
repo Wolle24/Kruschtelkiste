@@ -37,7 +37,12 @@ final class FlowTests: XCTestCase {
         app.buttons["Anmelden"].tap()
         // iOS offers to save the password; the language of the sheet is that of the simulator.
         let notNow = app.buttons.matching(NSPredicate(format: "label IN {'Not Now', 'Jetzt nicht'}")).firstMatch
-        if notNow.waitForExistence(timeout: 10) { notNow.tap() }
+        if notNow.waitForExistence(timeout: 10) {
+            notNow.tap()
+            // Taps are lost while the sheet slides away.
+            XCTAssertTrue(notNow.waitForNonExistence(timeout: 10))
+            sleep(1)
+        }
 
         see(app.staticTexts["Bremsbeläge"])
         shot("1 Suchen")
