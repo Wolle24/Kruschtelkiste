@@ -100,7 +100,7 @@ private struct StoreForm: View {
 
     var body: some View {
         FormSheet(title: from == nil ? "Einlagern" : "Umlagern", canSave: place != nil) {
-            guard let place else { return }
+            guard let place else { return nil }
             guard let qty = item.counting == .rough ? Double(level) : Format.parse(text) else {
                 throw Failure(text: "Die Menge ist keine Zahl.")
             }
@@ -111,6 +111,7 @@ private struct StoreForm: View {
             } else {
                 try await session.send("POST", "/items/\(item.id)/stock", Delta(locationId: place, delta: qty))
             }
+            return nil
         } fields: {
             if let from { LabeledContent("Aus", value: Format.path(from.path)) }
             PlacePicker(title: from == nil ? "Ort" : "Neuer Ort", selection: $place)
@@ -164,11 +165,11 @@ struct ItemForm: View {
     }
 
     var body: some View {
-        FormSheet(title: item == nil ? "Artikel anlegen" : "Artikel bearbeiten", canSave: !input.name.isEmpty, save: save) {
+        FormSheet(title: item == nil ? "Artikel anlegen" : "Artikel bearbeiten", canSave: !input.name.isEmpty, printable: item == nil, save: save) {
             Section {
                 TextField("Name", text: $input.name, prompt: Text("z. B. Bremsbeläge"))
                 if item == nil {
-                    PhotoButtons(title: photo == nil ? "Foto hinzufügen" : "Foto ersetzen") { photo = $0 }
+                    PhotoButtons { photo = $0 }
                     if let photo {
                         Image(uiImage: photo).resizable().scaledToFit().frame(maxHeight: 160).accessibilityLabel("Gewähltes Foto")
                     }
@@ -234,7 +235,7 @@ struct ItemForm: View {
         }
     }
 
-    private func save() async throws {
+    private func save() async throws -> String? {
         var input = input
         input.tags = tags.split(separator: ",").map(String.init)
         if remind {
@@ -242,7 +243,8 @@ struct ItemForm: View {
             input.minQty = value
         }
         if let item {
-            return try await session.send("PUT", "/items/\(item.id)", input)
+            try await session.send("PUT", "/items/\(item.id)", input)
+            return nil
         }
         if input.locationId != nil {
             guard let value = input.counting == .rough ? Double(level) : Format.parse(qty) else { throw Failure(text: "Die Menge ist keine Zahl.") }
@@ -251,6 +253,7 @@ struct ItemForm: View {
         let id = try await session.create("/items", input)
         // The item is saved by now, so a failed photo must not keep the form open for a second try.
         if let photo { await session.attempt { try await session.setPhoto(photo, at: "/items/\(id)") } }
+        return "/items/\(id)"
     }
 
     private func store(_ hit: FoundItem) {

@@ -195,43 +195,67 @@ extension View {
 }
 
 /// Frame of a form in a sheet: cancel, save, and the reason if saving failed.
+/// A form that creates something can go on to print its label.
 struct FormSheet<Fields: View>: View {
+    @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     let title: String
     var canSave = true
-    let save: () async throws -> Void
+    var printable = false
+    /// Returns the path of what was saved, for its label.
+    let save: () async throws -> String?
     @ViewBuilder let fields: Fields
 
     @State private var busy = false
     @State private var problem: String?
+    @State private var label: Labelled?
+
+    private struct Labelled: Decodable { let code: String; let name: String }
 
     var body: some View {
         NavigationStack {
-            Form {
-                if let problem { Text(problem).foregroundStyle(.red) }
-                fields
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") {
-                        busy = true
-                        Task {
-                            do {
-                                try await save()
-                                dismiss()
-                            } catch {
-                                problem = error.localizedDescription
-                            }
-                            busy = false
-                        }
-                    }
-                    .disabled(busy || !canSave)
-                }
+            if let label {
+                LabelView(code: label.code, name: label.name)
+                    .toolbar { Button("Fertig") { dismiss() } }
+            } else {
+                form
             }
         }
         .interactiveDismissDisabled(busy)
+    }
+
+    private var form: some View {
+        Form {
+            if let problem { Text(problem).foregroundStyle(.red) }
+            fields
+            if printable {
+                Button("Speichern und Etikett drucken", systemImage: "printer") { submit(printing: true) }
+                    .disabled(busy || !canSave)
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Speichern") { submit(printing: false) }.disabled(busy || !canSave)
+            }
+        }
+    }
+
+    private func submit(printing: Bool) {
+        busy = true
+        problem = nil
+        Task {
+            do {
+                let path = try await save()
+                // Everything is saved by now, so a problem with the label must not bring the form back.
+                if printing, let path { await session.attempt { label = try await session.get(path) } }
+                if label == nil { dismiss() }
+            } catch {
+                problem = error.localizedDescription
+            }
+            busy = false
+        }
     }
 }

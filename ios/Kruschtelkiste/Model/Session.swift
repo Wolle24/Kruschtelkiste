@@ -85,9 +85,10 @@ final class Session {
         revision += 1
     }
 
+    private struct Created: Decodable { let id: Int }
+
     /// Creates something and returns its id.
     func create(_ path: String, _ body: some Encodable) async throws -> Int {
-        struct Created: Decodable { let id: Int }
         let data = try await request("POST", path, body: Server.encode(body))
         revision += 1
         return try Server.decoder.decode(Created.self, from: data).id

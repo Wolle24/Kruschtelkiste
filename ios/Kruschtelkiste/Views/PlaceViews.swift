@@ -149,12 +149,12 @@ struct PlaceForm: View {
     }
 
     var body: some View {
-        FormSheet(title: id == nil ? "Ort anlegen" : "Ort bearbeiten", canSave: !input.name.isEmpty) {
+        FormSheet(title: id == nil ? "Ort anlegen" : "Ort bearbeiten", canSave: !input.name.isEmpty, printable: id == nil) {
             if let id {
                 try await session.send("PUT", "/locations/\(id)", input)
-            } else {
-                _ = try await session.create("/locations", input)
+                return nil
             }
+            return "/locations/\(try await session.create("/locations", input))"
         } fields: {
             TextField("Name", text: $input.name, prompt: Text("z. B. Box 1"))
             PlacePicker(title: "Liegt in", empty: "Ganz oben", without: id, selection: $input.parentId)

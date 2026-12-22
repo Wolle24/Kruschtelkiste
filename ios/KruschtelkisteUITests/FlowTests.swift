@@ -73,9 +73,12 @@ final class FlowTests: XCTestCase {
         app.tabBars.buttons["Orte"].tap()
         see(app.buttons["Ort anlegen"]).tap()
         type("Keller", into: app.textFields["Name"])
-        app.buttons["Speichern"].tap()
+        app.buttons["Speichern und Etikett drucken"].tap()
+        see(app.buttons["Drucken"])
+        shot("6 Etikett nach dem Anlegen")
+        app.buttons["Fertig"].tap()
         see(app.staticTexts["Keller"])
-        shot("6 Orte")
+        shot("7 Orte")
 
         // The session survives a restart.
         app.terminate()

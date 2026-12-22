@@ -3,30 +3,26 @@ import SwiftUI
 
 /// Takes a photo with the camera or picks one from the library.
 struct PhotoButtons: View {
-    let title: String
     let picked: (UIImage) -> Void
     @State private var camera = false
     @State private var library = false
     @State private var selection: PhotosPickerItem?
 
     var body: some View {
-        Menu {
-            if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Foto aufnehmen", systemImage: "camera") { camera = true }
-            }
-            Button("Aus der Mediathek", systemImage: "photo.on.rectangle") { library = true }
-        } label: {
-            Label(title, systemImage: "camera")
+        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            // Goes straight to the server; nothing is written to the photo library.
+            Button("Foto aufnehmen", systemImage: "camera") { camera = true }
+                .fullScreenCover(isPresented: $camera) { Camera(picked: picked).ignoresSafeArea() }
         }
-        .photosPicker(isPresented: $library, selection: $selection, matching: .images)
-        .onChange(of: selection) {
-            guard let selection else { return }
-            Task {
-                if let data = try? await selection.loadTransferable(type: Data.self), let image = UIImage(data: data) { picked(image) }
-                self.selection = nil
+        Button("Bild aus der Mediathek", systemImage: "photo.on.rectangle") { library = true }
+            .photosPicker(isPresented: $library, selection: $selection, matching: .images)
+            .onChange(of: selection) {
+                guard let selection else { return }
+                Task {
+                    if let data = try? await selection.loadTransferable(type: Data.self), let image = UIImage(data: data) { picked(image) }
+                    self.selection = nil
+                }
             }
-        }
-        .fullScreenCover(isPresented: $camera) { Camera(picked: picked).ignoresSafeArea() }
     }
 }
 
@@ -47,7 +43,8 @@ struct PhotoEditor: View {
             .accessibilityLabel("Foto vergrößern")
             .sheet(isPresented: $large) { FullPhoto(name: photo) }
         }
-        PhotoButtons(title: busy ? "Lädt …" : photo.isEmpty ? "Foto hinzufügen" : "Foto ersetzen") { save($0) }.disabled(busy)
+        PhotoButtons { save($0) }.disabled(busy)
+        if busy { ProgressView() }
         if !photo.isEmpty {
             Button("Foto löschen", systemImage: "trash", role: .destructive) { save(nil) }.foregroundStyle(.red).disabled(busy)
         }

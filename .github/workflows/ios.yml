@@ -20,31 +20,20 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - name: Build the app
+      - name: Build the app and start a server
         working-directory: ios
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE" &
+          # The server is ready long before the app is built.
+          ./testserver.sh > /tmp/code &
+          SERVER=$!
           xcodebuild build-for-testing -project Kruschtelkiste.xcodeproj -scheme Kruschtelkiste \
-            -destination "id=$DEVICE" -derivedDataPath build | grep -E "error:|warning:|BUILD" | sort -u
-      - name: Start a server with a few things in it
-        working-directory: server
-        run: |
-          go build -o /tmp/kk . && KRUSCHTEL_DATA=/tmp/data /tmp/kk > /tmp/kk.log 2>&1 &
-          for i in $(seq 90); do curl -fs localhost:8080/api/status > /dev/null && break; sleep 1; done
-          API=http://localhost:8080/api
-          CODE=$(sed -n 's/.*Einrichtungscode: //p' /tmp/kk.log)
-          TOKEN=$(curl -fs "$API/setup?client=app" -d "{\"code\":\"$CODE\",\"name\":\"test\",\"password\":\"ein gutes Passwort\"}" | jq -r .token)
-          post() { curl -fs -X "$1" -H "Authorization: Bearer $TOKEN" "$API$2" -d "$3"; }
-          post POST /locations '{"name":"Hobbyraum"}'
-          post POST /locations '{"name":"Box 1","parent_id":1}'
-          post POST /items '{"name":"Bremsbeläge","unit":"Paar","min_qty":1,"location_id":2,"qty":2,"tags":["Bike"]}'
-          post POST /items '{"name":"Mini-Drohne","location_id":2,"qty":1}'
-          post POST /items '{"name":"Kettenöl","counting":"rough","min_qty":1,"location_id":2,"qty":2}'
-          post PUT /labels '{"address":"https://lager.example.de"}'
-          echo "TEST_RUNNER_BOX_CODE=$(post GET /locations/2 | jq -r .code)" >> "$GITHUB_ENV"
+            -destination "id=$DEVICE" -derivedDataPath build | grep -E "error:|warning: [^n]|BUILD" | sort -u
+          wait $SERVER
+          echo "TEST_RUNNER_BOX_CODE=$(cat /tmp/code)" >> "$GITHUB_ENV"
       - name: Test in the simulator
         working-directory: ios
         run: |
@@ -55,7 +44,7 @@ jobs:
       - name: Collect screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path /tmp/result.xcresult --output-path /tmp/shots || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots
