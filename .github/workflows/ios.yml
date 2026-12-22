@@ -1,9 +1,9 @@
 name: iOS
-# Mac runners are expensive, so this only runs when the app changes.
+# Mac runners are expensive: this runs for app changes on main, or by hand for any branch.
 on:
   push:
-    branches: [main, "ios-*"]
-    paths: ["ios/**", ".github/workflows/ios.yml"]
+    branches: [main]
+    paths: ["ios/**", "!ios/**.md", ".github/workflows/ios.yml"]
   workflow_dispatch:
 permissions:
   contents: read

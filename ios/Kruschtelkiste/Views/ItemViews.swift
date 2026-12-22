@@ -46,13 +46,11 @@ struct ItemView: View {
             Section("Hier liegt es") {
                 if detail.places.isEmpty { Text("Gerade nirgends.").foregroundStyle(.secondary) }
                 ForEach(detail.places) { spot in
-                    VStack(alignment: .leading, spacing: 8) {
-                        NavigationLink(Format.path(spot.path), value: Route.place(spot.id))
-                        HStack {
-                            StockControl(item: item, place: spot.id, qty: spot.qty)
-                            Spacer()
-                            Button("Umlagern") { sheet = .move(item, spot) }.buttonStyle(.bordered)
-                        }
+                    NavigationLink(Format.path(spot.path), value: Route.place(spot.id)).listRowSeparator(.hidden, edges: .bottom)
+                    HStack {
+                        StockControl(item: item, place: spot.id, qty: spot.qty)
+                        Spacer()
+                        Button("Umlagern") { sheet = .move(item, spot) }.buttonStyle(.bordered)
                     }
                 }
                 Button("An einem Ort einlagern", systemImage: "plus") { sheet = .add(item) }

@@ -42,10 +42,10 @@ struct LabelView: View {
                     if chosen.sheet > 0 {
                         Stepper("Erstes freies Etikett: \(first)", value: $first, in: 1...chosen.sheet)
                     }
+                    Button("Drucken", systemImage: "printer") { if let pdf { Printer.shared.print(pdf, name: name) } }.disabled(pdf == nil)
                 }
                 Section {
                     if let pdf { Preview(data: pdf).frame(height: chosen.sheet > 0 ? 380 : 160) } else { ProgressView() }
-                    Button("Drucken", systemImage: "printer") { if let pdf { Printer.shared.print(pdf, name: name) } }.disabled(pdf == nil)
                 } footer: {
                     if chosen.sheet > 0 { Text("Gezählt wird von links nach rechts, dann nach unten.") }
                 }
