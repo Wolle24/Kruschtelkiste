@@ -19,7 +19,9 @@ final class FlowTests: XCTestCase {
 
     @discardableResult
     private func see(_ element: XCUIElement, _ line: UInt = #line) -> XCUIElement {
-        XCTAssertTrue(element.waitForExistence(timeout: 20), "\(element)", line: line)
+        let there = element.waitForExistence(timeout: 20)
+        if !there { shot("Fehler") }
+        XCTAssertTrue(there, "\(element) fehlt in\n\(app.debugDescription)", line: line)
         return element
     }
 
@@ -29,7 +31,7 @@ final class FlowTests: XCTestCase {
     }
 
     func testSignInFindTakeAndCount() {
-        type("http://localhost:8080", into: app.textFields["Adresse"])
+        type("http://localhost:8080", into: app.textFields["Adresse, z. B. lager.example.de"])
         type("test", into: app.textFields["Name"])
         type("ein gutes Passwort", into: app.secureTextFields["Passwort"])
         app.buttons["Anmelden"].tap()
@@ -72,7 +74,7 @@ final class FlowTests: XCTestCase {
 
         app.tabBars.buttons["Orte"].tap()
         see(app.buttons["Ort anlegen"]).tap()
-        type("Keller", into: app.textFields["Name"])
+        type("Keller", into: app.textFields["Name, z. B. Box 1"])
         app.buttons["Speichern und Etikett drucken"].tap()
         see(app.buttons["Drucken"])
         shot("6 Etikett nach dem Anlegen")

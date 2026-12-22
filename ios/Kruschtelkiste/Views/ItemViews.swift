@@ -167,7 +167,7 @@ struct ItemForm: View {
     var body: some View {
         FormSheet(title: item == nil ? "Artikel anlegen" : "Artikel bearbeiten", canSave: !input.name.isEmpty, printable: item == nil, save: save) {
             Section {
-                TextField("Name", text: $input.name, prompt: Text("z. B. Bremsbeläge"))
+                TextField("Name, z. B. Bremsbeläge", text: $input.name)
                 if item == nil {
                     PhotoButtons { photo = $0 }
                     if let photo {
@@ -207,11 +207,11 @@ struct ItemForm: View {
             Section {
                 Toggle("Erinnern, wenn es knapp wird", isOn: $remind)
                 if remind && input.counting == .exact {
-                    LabeledContent("Nachbestellen ab") { TextField("1", text: $min).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                    LabeledContent("Nachbestellen ab") { TextField("Menge", text: $min).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
                 }
                 Toggle("Nur grob zählen", isOn: Binding { input.counting == .rough } set: { input.counting = $0 ? .rough : .exact })
                 if input.counting == .exact {
-                    LabeledContent("Einheit") { TextField("Stück", text: $input.unit).multilineTextAlignment(.trailing) }
+                    LabeledContent("Einheit") { TextField("Einheit", text: $input.unit).multilineTextAlignment(.trailing) }
                 }
             } footer: {
                 if let item, item.counting != input.counting {

@@ -40,10 +40,17 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project Kruschtelkiste.xcodeproj -scheme Kruschtelkiste \
             -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath /tmp/result.xcresult -parallel-testing-enabled NO \
-            -testLanguage de -testRegion DE 2>&1 | grep -E "error:|Test Case|failed|passed|EXECUTE|t = .*(Tap|Waiting)" | tail -80
+            -testLanguage de -testRegion DE 2>&1 | grep -E "error:|Test Case|failed|passed|EXECUTE|t = .*(Tap|Waiting)|^ +(→)?[A-Z][A-Za-z]+, 0x.*(label|identifier|value|placeholder)" | tail -200
       - name: Collect screenshots
         if: always()
-        run: xcrun xcresulttool export attachments --path /tmp/result.xcresult --output-path /tmp/shots || true
+        run: |
+          xcrun xcresulttool export attachments --path /tmp/result.xcresult --output-path /tmp/shots
+          # Small copies in the log, readable without downloading the artifact.
+          cd /tmp/shots
+          jq -r '.[].attachments[] | "\(.exportedFileName) \(.suggestedHumanReadableName)"' manifest.json | while read -r FILE NAME; do
+            sips -Z 1000 -s format jpeg -s formatOptions 50 "$FILE" --out /tmp/small.jpg > /dev/null 2>&1 || continue
+            echo "SHOT $NAME $(base64 -i /tmp/small.jpg | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -14,7 +14,7 @@ struct LoginView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Adresse", text: $address, prompt: Text("lager.example.de"))
+                    TextField("Adresse, z. B. lager.example.de", text: $address)
                         .keyboardType(.URL).textContentType(.URL)
                     TextField("Name", text: $name).textContentType(.username)
                     SecureField("Passwort", text: $password).textContentType(.password)

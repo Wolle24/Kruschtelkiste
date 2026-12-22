@@ -156,7 +156,7 @@ struct PlaceForm: View {
             }
             return "/locations/\(try await session.create("/locations", input))"
         } fields: {
-            TextField("Name", text: $input.name, prompt: Text("z. B. Box 1"))
+            TextField("Name, z. B. Box 1", text: $input.name)
             PlacePicker(title: "Liegt in", empty: "Ganz oben", without: id, selection: $input.parentId)
             TextField("Notiz", text: $input.notes, axis: .vertical).lineLimit(2...6)
         }

@@ -17,8 +17,8 @@ struct Server: Codable, Equatable {
     /// Accepts what people type: a missing scheme becomes https.
     static func address(_ text: String) -> URL? {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        while text.hasSuffix("/") { text.removeLast() }
         if !text.contains("://") { text = "https://" + text }
+        while text.hasSuffix("/") { text.removeLast() }
         guard let parts = URLComponents(string: text), let host = parts.host, !host.isEmpty,
               parts.scheme == "https" || parts.scheme == "http", parts.path.isEmpty, parts.query == nil
         else { return nil }
