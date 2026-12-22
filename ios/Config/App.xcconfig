@@ -1,0 +1,4 @@
+// Eigene Werte (Team, Bundle-ID) kommen in Local.xcconfig. Die Datei bleibt außerhalb von Git.
+APP_BUNDLE_ID = de.kruschtelkiste.app
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"

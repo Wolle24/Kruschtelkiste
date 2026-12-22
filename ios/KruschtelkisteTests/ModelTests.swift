@@ -1,0 +1,61 @@
+import XCTest
+@testable import Kruschtelkiste
+
+final class ModelTests: XCTestCase {
+    private func item(_ counting: String = "exact") throws -> Item {
+        let json = #"{"id":2,"name":"Bremsbeläge","notes":"","tags":["Bike"],"unit":"Paar","counting":"\#(counting)","min_qty":1,"code":"7K3MQ","photo":"","total":2,"low":false}"#
+        return try Server.decoder.decode(Item.self, from: Data(json.utf8))
+    }
+
+    func testCodes() {
+        XCTAssertEqual(Format.code(in: "https://lager.example.de/o/7K3MQ"), "7K3MQ")
+        XCTAssertEqual(Format.code(in: "HTTP://192.168.1.5:8090/o/7k3mq/"), "7K3MQ")
+        XCTAssertEqual(Format.code(in: " 7k3mq "), "7K3MQ")
+        for bad in ["", "7K3M", "7K3MQQ", "7K3M0", "https://example.de/7K3MQ", "https://example.de/x/o/7K3MQ", "WIFI:S:x;;"] {
+            XCTAssertNil(Format.code(in: bad), bad)
+        }
+    }
+
+    func testQuantities() throws {
+        XCTAssertEqual(Format.parse("2,5"), 2.5)
+        XCTAssertEqual(Format.parse(" 3 "), 3)
+        for bad in ["", "-1", "1.000,5", "abc", "1,"] { XCTAssertNil(Format.parse(bad), bad) }
+        XCTAssertEqual(Format.editable(1234.5), "1234,5")
+        XCTAssertEqual(Format.amount(2.5, of: try item()), "2,5 Paar")
+        XCTAssertEqual(Format.amount(1, of: try item("rough")), "wenig")
+    }
+
+    func testAddresses() {
+        XCTAssertEqual(Server.address("lager.example.de/")?.absoluteString, "https://lager.example.de")
+        XCTAssertEqual(Server.address("http://192.168.1.5:8090")?.absoluteString, "http://192.168.1.5:8090")
+        for bad in ["", "ftp://x.de", "https://x.de/pfad", "https://"] { XCTAssertNil(Server.address(bad), bad) }
+    }
+
+    func testTreeLeavesOutABranch() {
+        func place(_ id: Int, _ parent: Int?) -> Place {
+            Place(id: id, parentId: parent, name: "P\(id)", notes: "", code: "", photo: "", items: 0)
+        }
+        let all = [place(1, nil), place(2, 1), place(3, 2), place(4, nil)]
+        XCTAssertEqual(TreeRow.rows(all).map(\.path), ["P1", "P1 → P2", "P1 → P2 → P3", "P4"])
+        XCTAssertEqual(TreeRow.rows(all, without: 2).map(\.id), [1, 4])
+    }
+
+    func testNestedAnswers() throws {
+        let json = #"""
+        {"id":4,"parent_id":3,"name":"Box 1","notes":"","code":"ABCDE","photo":"","items":1,"path":[{"id":4,"name":"Box 1"}],"children":[],
+         "contents":[{"id":2,"name":"Litze","notes":"","tags":[],"unit":"m","counting":"exact","min_qty":null,"code":"7K3MQ","photo":"","total":2.5,"low":false,"qty":2.5}]}
+        """#
+        let detail = try Server.decoder.decode(PlaceDetail.self, from: Data(json.utf8))
+        XCTAssertEqual(detail.place.parentId, 3)
+        XCTAssertEqual(detail.contents.first?.qty, 2.5)
+        XCTAssertNil(detail.contents.first?.item.minQty)
+    }
+
+    func testPhotosAreScaledDown() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 2000, height: 1000), format: format).image { $0.fill(CGRect(x: 0, y: 0, width: 9, height: 9)) }
+        let small = try XCTUnwrap(UIImage(data: XCTUnwrap(image.forUpload())))
+        XCTAssertEqual(small.size, CGSize(width: 1600, height: 800))
+    }
+}
