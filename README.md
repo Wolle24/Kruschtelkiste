@@ -17,12 +17,16 @@ Etikettendruck und eine iOS-App sind geplant. Jeder Ort und jeder Artikel hat sc
 
 ## Starten
 
+Das fertige Image liegt unter `ghcr.io/wolle24/kruschtelkiste` für amd64 und arm64. Du brauchst nur die [compose.yaml](compose.yaml).
+
+**Mit Docker Compose:** Datei in einen leeren Ordner legen, dann:
+
 ```sh
-git clone https://github.com/Wolle24/kruschtelkiste.git
-cd kruschtelkiste
-docker compose up -d --build
+docker compose up -d
 docker compose logs
 ```
+
+**Mit Dockge:** „+ Compose“ wählen, den Stack `kruschtelkiste` nennen, den Inhalt der Datei einfügen und auf „Deploy“ klicken. Das Log steht im Terminal des Stacks.
 
 Im Log steht ein Einrichtungscode. Öffne `http://DEIN-SERVER:8080` und lege damit den ersten Benutzer an. Solange es keinen Benutzer gibt, entsteht bei jedem Start ein neuer Code.
 
@@ -60,6 +64,8 @@ Du brauchst Go 1.27 und Node 22.
 cd server && go run .          # API auf Port 8080
 cd web && npm ci && npm run dev  # Oberfläche mit Live-Reload
 ```
+
+Eigenes Image: `docker build -t ghcr.io/wolle24/kruschtelkiste:latest .`
 
 Tests: `go test ./...` in `server`, `npm run check` in `web`.
 
