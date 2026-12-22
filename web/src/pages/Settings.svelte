@@ -40,6 +40,7 @@
     }, 'Benutzer gelöscht')
 </script>
 
+<div class="narrow">
 <h1>Mehr</h1>
 <div class="bar"><span>Angemeldet als <strong>{app.user?.name}</strong></span><button class="right" onclick={logout}>Abmelden</button></div>
 
@@ -67,6 +68,7 @@
     <button class="main">Ändern</button>
   </form>
 </details>
+</div>
 
 <style>
   summary { cursor: pointer; padding: .75rem 0; font-weight: 600; }

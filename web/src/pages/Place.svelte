@@ -1,12 +1,15 @@
 <script lang="ts">
-  import { api, attempt, go, type LocationDetail } from '../lib.svelte'
+  import { api, attempt, go, loadPlaces, type LocationDetail } from '../lib.svelte'
   import Photo from '../parts/Photo.svelte'
   import Stepper from '../parts/Stepper.svelte'
   import Thumb from '../parts/Thumb.svelte'
 
   let { id }: { id: number } = $props()
   let place = $state<LocationDetail | null>(null)
-  const load = async () => { place = await api('GET', `/locations/${id}`) }
+  const load = async () => {
+    place = await api('GET', `/locations/${id}`)
+    await loadPlaces()
+  }
   $effect(() => { attempt(load) })
 
   const remove = () =>
@@ -25,6 +28,8 @@
   <h1>{place.name}</h1>
   {#if place.notes}<p class="notes">{place.notes}</p>{/if}
 
+  <div class="cols">
+  <div class="first">
   <h2>Inhalt</h2>
   {#if place.contents.length}
     <ul class="list">
@@ -61,11 +66,15 @@
   {/if}
   <div class="bar"><a class="button" href="/orte/neu?in={id}">Ort darin anlegen</a></div>
 
+  </div>
+  <aside>
   <h2>Über diesen Ort</h2>
   <p>Kurzcode <span class="code">{place.code}</span></p>
   <Photo url="/locations/{id}/photo" photo={place.photo} name={place.name} changed={load} />
   <div class="bar">
     <a class="button" href="/orte/{id}/bearbeiten">Bearbeiten oder umhängen</a>
     <button class="bad" onclick={remove}>Löschen</button>
+  </div>
+  </aside>
   </div>
 {/if}

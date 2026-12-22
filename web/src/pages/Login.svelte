@@ -18,6 +18,7 @@
   }
 </script>
 
+<div class="narrow">
 <h1>Kruschtelkiste</h1>
 {#if app.setup}
   <p>Willkommen! Lege den ersten Benutzer an. Den Einrichtungscode findest du im Log des Containers.</p>
@@ -33,3 +34,4 @@
   </label>
   <button class="main" disabled={busy}>{app.setup ? 'Loslegen' : 'Anmelden'}</button>
 </form>
+</div>

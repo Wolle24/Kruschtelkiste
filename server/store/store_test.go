@@ -285,3 +285,19 @@ func TestPhotosAndBackup(t *testing.T) {
 		t.Fatal("backup is incomplete")
 	}
 }
+
+func TestDashboard(t *testing.T) {
+	f := open(t)
+	a, b := f.place("Box 1", 0), f.place("Box 2", 0)
+	id := f.item(ItemInput{Name: "A", MinQty: num(5), LocationID: &a, Qty: 5})
+	f.item(ItemInput{Name: "B"})
+	f.ok(f.Move("test", id, a, b, 2))
+	d, err := f.Dashboard()
+	f.ok(err)
+	if d.Items != 2 || len(d.Reorder) != 1 || len(d.Movements) != 2 {
+		t.Fatalf("dashboard = %+v", d)
+	}
+	if m := d.Movements[0]; m.Kind != "move" || m.Location.Name != "Box 2" || m.Item.Name != "A" || m.Item.Total != 5 {
+		t.Fatalf("movement = %+v", m)
+	}
+}

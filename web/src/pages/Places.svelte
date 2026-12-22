@@ -1,21 +1,20 @@
 <script lang="ts">
-  import { api, attempt, tree, type Location } from '../lib.svelte'
-
-  let all = $state<Location[] | null>(null)
-  attempt(async () => (all = await api('GET', '/locations')))
+  import { app, tree } from '../lib.svelte'
 </script>
 
-<h1>Orte</h1>
-{#if all?.length}
-  <ul class="list">
-    {#each tree(all) as { place, depth } (place.id)}
-      <li style:padding-left="{0.75 + Math.min(depth, 6) * 1.25}rem">
-        <a class="text" href="/orte/{place.id}">{place.name}</a>
-        {#if place.items}<span class="small quiet">{place.items} Artikel</span>{/if}
-      </li>
-    {/each}
-  </ul>
-{:else if all}
-  <p>Noch gibt es keinen Ort.</p>
-{/if}
-<div class="bar"><a class="button main" href="/orte/neu">Ort anlegen</a></div>
+<div class="narrow">
+  <h1>Orte</h1>
+  {#if app.places?.length}
+    <ul class="list">
+      {#each tree(app.places) as { place, depth } (place.id)}
+        <li style:padding-left="{0.75 + Math.min(depth, 6) * 1.25}rem">
+          <a class="text" href="/orte/{place.id}">{place.name}</a>
+          {#if place.items}<span class="small quiet">{place.items} Artikel</span>{/if}
+        </li>
+      {/each}
+    </ul>
+  {:else if app.places}
+    <p>Noch gibt es keinen Ort.</p>
+  {/if}
+  <div class="bar"><a class="button main" href="/orte/neu">Ort anlegen</a></div>
+</div>

@@ -35,7 +35,7 @@ func setup(t *testing.T) (call func(method, path, token, body string) (int, map[
 func TestEverythingNeedsASession(t *testing.T) {
 	call := setup(t)
 	for _, c := range [][2]string{
-		{"GET", "/api/items"}, {"POST", "/api/items"}, {"GET", "/api/locations"}, {"GET", "/api/reorder"},
+		{"GET", "/api/items"}, {"POST", "/api/items"}, {"GET", "/api/locations"}, {"GET", "/api/reorder"}, {"GET", "/api/dashboard"},
 		{"GET", "/api/users"}, {"POST", "/api/users"}, {"GET", "/api/photos/ABC.jpg"}, {"GET", "/api/codes/ABCDE"},
 	} {
 		if code, _ := call(c[0], c[1], "", "{}"); code != http.StatusUnauthorized {

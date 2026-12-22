@@ -35,7 +35,7 @@
 
 <h1>{id ? 'Ort bearbeiten' : 'Ort anlegen'}</h1>
 {#if ready}
-  <form onsubmit={save}>
+  <form class="narrow" onsubmit={save}>
     <label>Name <input bind:value={name} required maxlength="200" placeholder="z. B. Box 1" /></label>
     <PlaceSelect bind:value={parent} label="Liegt in" empty="Ganz oben" without={id ?? null} />
     <label>Notiz <textarea rows="3" bind:value={notes}></textarea></label>

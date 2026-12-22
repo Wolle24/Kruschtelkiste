@@ -14,11 +14,15 @@ export type Movement = {
 }
 export type ItemDetail = ItemWithPlaces & { movements: Movement[] }
 export type LocationDetail = Location & { path: Ref[]; children: Location[]; contents: Content[] }
+export type Recent = Movement & { item: Item }
+export type Dashboard = { items: number; reorder: ItemWithPlaces[]; movements: Recent[] }
 export type User = { id: number; name: string }
 
 export const app = $state({
   path: location.pathname,
   user: null as User | null,
+  // All places, shared by the tree, the search and the forms; null until loaded.
+  places: null as Location[] | null,
   setup: false,
   message: '',
   problem: false,
@@ -65,6 +69,20 @@ export async function attempt(action: () => Promise<unknown>, done = ''): Promis
     return false
   }
 }
+
+export const loadPlaces = async () => { app.places = await api<Location[]>('GET', '/locations') }
+
+export const kinds: Record<string, string> = {
+  add: 'Eingelagert', take: 'Entnommen', correct: 'Korrigiert', inventory: 'Inventar', move: 'Umgelagert', undo: 'Rückgängig',
+}
+
+const date = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' })
+export const when = (m: Movement) => date.format(new Date(m.at))
+
+export const change = (item: Item, m: Movement) =>
+  item.counting === 'rough'
+    ? `jetzt ${levels[m.qty_after] ?? '–'}`
+    : `${m.delta > 0 ? '+' : '−'}${amount(item, Math.abs(m.delta))}`
 
 export const levels = ['leer', 'wenig', 'voll']
 

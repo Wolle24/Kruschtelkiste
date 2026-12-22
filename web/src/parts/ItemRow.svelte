@@ -1,25 +1,25 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
   import { amount, pathText, type ItemWithPlaces } from '../lib.svelte'
   import Thumb from './Thumb.svelte'
 
-  let { item, end }: { item: ItemWithPlaces; end?: Snippet } = $props()
+  let { item }: { item: ItemWithPlaces } = $props()
 </script>
 
 <li>
   <Thumb photo={item.photo} />
   <a class="text" href="/artikel/{item.id}">
-    <strong>{item.name}</strong>
-    {#each item.places as p}
-      <span class="small quiet place">{pathText(p.path)}: {amount(item, p.qty)}</span>
-    {:else}
-      <span class="small quiet">Liegt gerade nirgends</span>
-    {/each}
+    <span><strong>{item.name}</strong>{#if item.low}<span class="badge">nachbestellen</span>{/if}</span>
+    <span class="small quiet">
+      {#each item.places as p}
+        <span class="place">{pathText(p.path)}: {amount(item, p.qty)}</span>
+      {:else}Liegt gerade nirgends{/each}
+    </span>
   </a>
-  {#if item.low}<span class="badge">nachbestellen</span>{/if}
-  {@render end?.()}
 </li>
 
 <style>
   .place { display: block; }
+  @container (min-width: 44rem) {
+    .text { display: grid; grid-template-columns: minmax(0, 1fr) 55cqw; gap: 1rem; align-items: center; }
+  }
 </style>

@@ -63,6 +63,7 @@
 </script>
 
 {#if place}
+<div class="narrow">
   <p class="small quiet">{pathText(place.path)}</p>
   <h1>Inventar: {place.name}</h1>
   <p>Hake ab, was stimmt, oder trage die richtige Menge ein. Was fehlt, setzt du auf 0.</p>
@@ -114,6 +115,7 @@
     <a class="button" href="/orte/{id}">Abbrechen</a>
     {#if left}<span class="small quiet">{left} noch offen</span>{/if}
   </div>
+</div>
 {/if}
 
 <style>

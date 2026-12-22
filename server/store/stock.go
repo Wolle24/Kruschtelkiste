@@ -36,6 +36,47 @@ func (s *Store) movements(item int64) ([]Movement, error) {
 		WHERE m.item_id = ? ORDER BY m.id DESC LIMIT 50`, item)
 }
 
+// Recent is a movement together with the item it belongs to.
+type Recent struct {
+	Movement
+	Item Item `json:"item"`
+}
+
+// recent lists the newest movements of all items. A relocation shows up once, at its destination.
+func (s *Store) recent(limit int) ([]Recent, error) {
+	return collect(s.db, func(scan func(...any) error) (r Recent, err error) {
+		var id *int64
+		var name *string
+		r.Item, err = scanItem(func(dest ...any) error {
+			return scan(append(dest, &r.ID, &r.At, &r.User, &id, &name, &r.Kind, &r.Delta, &r.QtyAfter, &r.Undone)...)
+		})
+		if id != nil && name != nil {
+			r.Location = &Ref{*id, *name}
+		}
+		return
+	}, `SELECT `+itemColumns+`, m.id, m.at, m.user_name, l.id, l.name, m.kind, m.delta, m.qty_after, m.undone
+		FROM movements m JOIN items i ON i.id = m.item_id LEFT JOIN locations l ON l.id = m.location_id
+		WHERE NOT (m.kind = 'move' AND m.delta < 0) ORDER BY m.id DESC LIMIT ?`, limit)
+}
+
+// Dashboard is everything the start page shows.
+type Dashboard struct {
+	Items     int              `json:"items"`
+	Reorder   []ItemWithPlaces `json:"reorder"`
+	Movements []Recent         `json:"movements"`
+}
+
+func (s *Store) Dashboard() (d Dashboard, err error) {
+	if err = s.db.QueryRow("SELECT count(*) FROM items").Scan(&d.Items); err != nil {
+		return
+	}
+	if d.Reorder, err = s.Reorder(); err != nil {
+		return
+	}
+	d.Movements, err = s.recent(12)
+	return
+}
+
 func currentQty(tx *sql.Tx, item, location int64) (qty float64, err error) {
 	err = tx.QueryRow("SELECT qty FROM stock WHERE item_id = ? AND location_id = ?", item, location).Scan(&qty)
 	if errors.Is(err, sql.ErrNoRows) {

@@ -94,7 +94,7 @@
 
 <h1>{id ? 'Artikel bearbeiten' : place ? 'Etwas hineinlegen' : 'Artikel anlegen'}</h1>
 {#if ready}
-  <form onsubmit={save}>
+  <form class="narrow" onsubmit={save}>
     <label>Name <input bind:value={name} required maxlength="200" placeholder="z. B. Bremsbeläge" autocomplete="off" /></label>
     {#if similar.length}
       <p class="small quiet">Gibt es schon. Meinst du einen davon?</p>

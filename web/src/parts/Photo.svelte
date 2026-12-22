@@ -1,8 +1,7 @@
 <script lang="ts">
   import { api, attempt, shrink } from '../lib.svelte'
 
-  let { url, photo, name, changed, preview = true }:
-    { url: string; photo: string; name: string; changed: () => unknown; preview?: boolean } = $props()
+  let { url, photo, name, changed }: { url: string; photo: string; name: string; changed: () => unknown } = $props()
   let busy = $state(false)
   let input: HTMLInputElement
 
@@ -26,7 +25,7 @@
     }, 'Foto gelöscht')
 </script>
 
-{#if photo && preview}<img class="photo" src="/api/photos/{photo}" alt="Foto: {name}" />{/if}
+{#if photo}<img class="photo" src="/api/photos/{photo}" alt="Foto: {name}" />{/if}
 <input type="file" accept="image/*" hidden bind:this={input} onchange={upload} />
 <div class="bar">
   <button disabled={busy} onclick={() => input.click()}>{busy ? 'Lädt …' : photo ? 'Foto ersetzen' : 'Foto hinzufügen'}</button>

@@ -11,6 +11,7 @@ Eine kleine Lagerverwaltung für Hobbyraum und Wohnung: Was liegt in welcher Box
 - Mengen buchen, umlagern und rückgängig machen, auf Wunsch nur grob: voll, wenig, leer
 - Inventarmodus: Inhalt einer Box durchgehen und Abweichungen gesammelt speichern
 - Nachbestellliste für Artikel, bei denen du einen Mindestbestand einträgst
+- Startseite mit Nachbestellliste, letzten Buchungen und Orten als Baum, für Handy, Tablet und Rechner
 - Fotos, Schlagwörter und eine Suche über alles
 
 Etikettendruck und eine iOS-App sind geplant. Jeder Ort und jeder Artikel hat schon einen festen Kurzcode; `/o/KURZCODE` öffnet ihn.

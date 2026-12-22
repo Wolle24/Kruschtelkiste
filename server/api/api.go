@@ -77,6 +77,7 @@ func New(s *store.Store, setupCode string) http.Handler {
 		return nil, withID(r, func(id int64) error { return s.Undo(u.Name, id) })
 	})
 
+	auth("GET /api/dashboard", func(r *http.Request, _ store.User) (any, error) { return s.Dashboard() })
 	auth("GET /api/reorder", func(r *http.Request, _ store.User) (any, error) { return s.Reorder() })
 	auth("GET /api/codes/{code}", func(r *http.Request, _ store.User) (any, error) { return s.Resolve(r.PathValue("code")) })
 	m.HandleFunc("GET /api/photos/{name}", a.servePhoto)

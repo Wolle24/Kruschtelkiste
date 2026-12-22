@@ -19,6 +19,7 @@
   }
 </script>
 
+<div class="narrow">
 <h1>Nachbestellen</h1>
 {#if items?.length}
   <ul class="list">
@@ -34,3 +35,4 @@
 {:else if items}
   <p>Alles da. Hier erscheinen Artikel, bei denen du „Erinnern, wenn es knapp wird“ eingeschaltet hast.</p>
 {/if}
+</div>
