@@ -20,13 +20,19 @@
     })
   })
 
-  async function save(e: Event) {
+  async function save(e: SubmitEvent) {
     e.preventDefault()
+    const print = (e.submitter as HTMLButtonElement | null)?.value === 'print'
     busy = true
     await attempt(async () => {
       const body = { name, notes, parent_id: parent }
       if (id) await api('PUT', `/locations/${id}`, body)
       const target = id ?? (await api<{ id: number }>('POST', '/locations', body)).id
+      // The second button goes on to the label; the place is saved either way.
+      if (print) {
+        const { code } = await api<{ code: string }>('GET', `/locations/${target}`)
+        return go('/etiketten?codes=' + code, true)
+      }
       go(`/orte/${target}`, true)
     }, 'Gespeichert')
     busy = false
@@ -39,6 +45,9 @@
     <label>Name <input bind:value={name} required maxlength="200" placeholder="z. B. Box 1" /></label>
     <PlaceSelect bind:value={parent} label="Liegt in" empty="Ganz oben" without={id ?? null} />
     <label>Notiz <textarea rows="3" bind:value={notes}></textarea></label>
-    <button class="main" disabled={busy}>Speichern</button>
+    <div class="bar">
+      <button class="main" disabled={busy}>Speichern</button>
+      {#if !id}<button value="print" disabled={busy}>Speichern und Etikett drucken</button>{/if}
+    </div>
   </form>
 {/if}

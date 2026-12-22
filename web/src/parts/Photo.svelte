@@ -1,20 +1,17 @@
 <script lang="ts">
   import { api, attempt, shrink } from '../lib.svelte'
+  import PhotoPick from './PhotoPick.svelte'
 
   let { url, photo, name, changed }: { url: string; photo: string; name: string; changed: () => unknown } = $props()
   let busy = $state(false)
-  let input: HTMLInputElement
 
-  async function upload() {
-    const file = input.files?.[0]
-    if (!file) return
+  async function upload(file: File) {
     busy = true
     await attempt(async () => {
       await api('PUT', url, await shrink(file))
       await changed()
     }, 'Foto gespeichert')
     busy = false
-    input.value = ''
   }
 
   const remove = () =>
@@ -26,8 +23,7 @@
 </script>
 
 {#if photo}<img class="photo" src="/api/photos/{photo}" alt="Foto: {name}" />{/if}
-<input type="file" accept="image/*" hidden bind:this={input} onchange={upload} />
 <div class="bar">
-  <button disabled={busy} onclick={() => input.click()}>{busy ? 'Lädt …' : photo ? 'Foto ersetzen' : 'Foto hinzufügen'}</button>
-  {#if photo}<button class="bad" onclick={remove}>Foto löschen</button>{/if}
+  <PhotoPick picked={upload} {busy} />
+  {#if photo}<button class="bad" disabled={busy} onclick={remove}>Foto löschen</button>{/if}
 </div>

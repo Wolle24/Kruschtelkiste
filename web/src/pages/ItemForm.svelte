@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, attempt, go, levels, parseQty, pathText, say, showQty, shrink, type ItemDetail, type ItemWithPlaces } from '../lib.svelte'
+  import PhotoPick from '../parts/PhotoPick.svelte'
   import PlaceSelect from '../parts/PlaceSelect.svelte'
 
   let { id }: { id?: number } = $props()
@@ -14,7 +15,12 @@
   let place = $state<number | null>(Number(new URLSearchParams(location.search).get('ort')) || null)
   let qty = $state('1')
   let level = $state(2)
-  let photo = $state<FileList | null>(null)
+  let photo = $state<File | null>(null)
+  const preview = $derived(photo && URL.createObjectURL(photo))
+  $effect(() => {
+    const old = preview
+    return () => { if (old) URL.revokeObjectURL(old) }
+  })
   // svelte-ignore state_referenced_locally
   let ready = $state(!id)
   let busy = $state(false)
@@ -67,8 +73,9 @@
     busy = false
   }
 
-  async function save(e: Event) {
+  async function save(e: SubmitEvent) {
     e.preventDefault()
+    const print = (e.submitter as HTMLButtonElement | null)?.value === 'print'
     const minQty = parseQty(min)
     if (reorder && counting === 'exact' && minQty === null) return say('Der Mindestbestand ist keine Zahl.', true)
     if (!id && place && amountIn() === null) return say('Die Menge ist keine Zahl.', true)
@@ -80,12 +87,17 @@
         ...(!id && place ? { location_id: place, qty: amountIn() } : {}),
       }
       // Shrink first: a broken picture should not leave a half-finished item behind.
-      const picture = photo?.[0] ? await shrink(photo[0]) : null
+      const picture = photo ? await shrink(photo) : null
       if (id) await api('PUT', `/items/${id}`, body)
       const target = id ?? (await api<{ id: number }>('POST', '/items', body)).id
       say('Gespeichert')
       // The item is saved by now, so a failed photo must not keep the form open for a second try.
       if (picture) await attempt(() => api('PUT', `/items/${target}/photo`, picture))
+      // The second button goes on to the label; the item is saved either way.
+      if (print) {
+        const { code } = await api<{ code: string }>('GET', `/items/${target}`)
+        return go('/etiketten?codes=' + code, true)
+      }
       go(!id && place ? `/orte/${place}` : `/artikel/${target}`, true)
     })
     busy = false
@@ -118,7 +130,12 @@
           <select bind:value={level}>{#each levels as l, n}{#if n}<option value={n}>{l}</option>{/if}{/each}</select>
         </label>
       {/if}
-      <label>Foto <input type="file" accept="image/*" bind:files={photo} /></label>
+      <strong>Foto</strong>
+      {#if preview}<img class="photo" src={preview} alt="Gewähltes Foto" />{/if}
+      <div class="bar">
+        <PhotoPick picked={(file) => (photo = file)} {busy} />
+        {#if photo}<button type="button" onclick={() => (photo = null)}>Entfernen</button>{/if}
+      </div>
     {/if}
 
     <label class="check"><input type="checkbox" bind:checked={reorder} /> Erinnern, wenn es knapp wird</label>
@@ -135,6 +152,9 @@
     <label>Schlagwörter <input bind:value={tags} placeholder="Bike, Elektronik" autocapitalize="none" />
       <span class="hint small quiet">Mit Komma trennen</span></label>
     <label>Notiz <textarea rows="3" bind:value={notes}></textarea></label>
-    <button class="main" disabled={busy}>Speichern</button>
+    <div class="bar">
+      <button class="main" disabled={busy}>Speichern</button>
+      {#if !id}<button value="print" disabled={busy}>Speichern und Etikett drucken</button>{/if}
+    </div>
   </form>
 {/if}
