@@ -15,7 +15,7 @@ Eine kleine Lagerverwaltung für Hobbyraum und Wohnung: Was liegt in welcher Box
 - Fotos, Schlagwörter und eine Suche über alles
 - Etiketten mit QR-Code als PDF, für A4-Bögen mit 24 Stück (etwa HERMA 4670) und für Labeldrucker (62 × 29 mm und 23 × 23 mm)
 
-Der QR-Code öffnet den Ort oder Artikel direkt mit der Kamera des Handys, ganz ohne App. Eine iOS-App ist geplant.
+Der QR-Code öffnet den Ort oder Artikel direkt mit der Kamera des Handys, ganz ohne App. Eine [iOS-App](ios/README.md) gibt es zusätzlich.
 
 ## Starten
 
