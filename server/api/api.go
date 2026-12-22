@@ -2,6 +2,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"kruschtelkiste/labels"
 	"kruschtelkiste/store"
 )
 
@@ -80,6 +82,17 @@ func New(s *store.Store, setupCode string) http.Handler {
 	auth("GET /api/dashboard", func(r *http.Request, _ store.User) (any, error) { return s.Dashboard() })
 	auth("GET /api/reorder", func(r *http.Request, _ store.User) (any, error) { return s.Reorder() })
 	auth("GET /api/codes/{code}", func(r *http.Request, _ store.User) (any, error) { return s.Resolve(r.PathValue("code")) })
+	auth("GET /api/labels", a.labelSettings)
+	auth("PUT /api/labels", func(r *http.Request, _ store.User) (any, error) {
+		in, err := decode[struct {
+			Address string `json:"address"`
+		}](r)
+		if err != nil {
+			return nil, err
+		}
+		return nil, s.SetAddress(in.Address)
+	})
+	m.HandleFunc("GET /api/labels.pdf", a.labelPDF)
 	m.HandleFunc("GET /api/photos/{name}", a.servePhoto)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { fail(w, store.ErrNotFound) })
 
@@ -277,6 +290,66 @@ func (a *Server) photo(table string) handler {
 		name, err := a.store.SetPhoto(table, id, data)
 		return map[string]string{"photo": name}, err
 	}
+}
+
+func (a *Server) labelSettings(*http.Request, store.User) (any, error) {
+	address, err := a.store.Address()
+	return map[string]any{"address": address, "formats": labels.Formats}, err
+}
+
+const maxLabels = 480
+
+// labelPDF is opened directly by the browser, so its parameters are in the address.
+func (a *Server) labelPDF(w http.ResponseWriter, r *http.Request) {
+	if _, err := a.store.Session(token(r)); err != nil {
+		writeError(w, http.StatusUnauthorized, "Bitte neu anmelden.")
+		return
+	}
+	data, err := a.renderLabels(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `inline; filename="etiketten.pdf"`)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(data)
+}
+
+func (a *Server) renderLabels(r *http.Request) ([]byte, error) {
+	q := r.URL.Query()
+	o := labels.Options{Format: q.Get("format"), Frame: q.Get("frame") == "1"}
+	var err1, err2, err3 error
+	if v := q.Get("skip"); v != "" {
+		o.Skip, err1 = strconv.Atoi(v)
+	}
+	if v := q.Get("dx"); v != "" {
+		o.DX, err2 = strconv.ParseFloat(v, 64)
+	}
+	if v := q.Get("dy"); v != "" {
+		o.DY, err3 = strconv.ParseFloat(v, 64)
+	}
+	if errors.Join(err1, err2, err3) != nil {
+		return nil, store.Invalid("Die Druckeinstellungen sind fehlerhaft.")
+	}
+	codes := strings.FieldsFunc(q.Get("codes"), func(r rune) bool { return r == ',' })
+	if len(codes) > maxLabels {
+		return nil, store.Invalid("Bitte höchstens 480 Etiketten auf einmal drucken.")
+	}
+	var err error
+	if o.Address, err = a.store.Address(); err != nil {
+		return nil, err
+	}
+	if o.Address == "" {
+		return nil, store.Invalid("Bitte zuerst die Adresse für die Etiketten festlegen.")
+	}
+	all, err := a.store.Labels(codes)
+	if err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	err = labels.Write(&b, all, o)
+	return b.Bytes(), err
 }
 
 func (a *Server) servePhoto(w http.ResponseWriter, r *http.Request) {

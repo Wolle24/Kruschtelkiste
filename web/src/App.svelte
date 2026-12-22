@@ -7,6 +7,7 @@
   import Inventory from './pages/Inventory.svelte'
   import Item from './pages/Item.svelte'
   import ItemForm from './pages/ItemForm.svelte'
+  import Labels from './pages/Labels.svelte'
   import Login from './pages/Login.svelte'
   import Place from './pages/Place.svelte'
   import PlaceForm from './pages/PlaceForm.svelte'
@@ -74,6 +75,7 @@
       {:else if parts[0] === 'artikel' && parts[2] === 'bearbeiten'}<ItemForm {id} />
       {:else if parts[0] === 'artikel' && parts[1]}<Item {id} />
       {:else if parts[0] === 'nachbestellen'}<Reorder />
+      {:else if parts[0] === 'etiketten'}<Labels />
       {:else if parts[0] === 'einstellungen'}<Settings />
       {:else}<h1>Diese Seite gibt es nicht</h1><a href="/">Zur Suche</a>
       {/if}

@@ -13,8 +13,9 @@ Eine kleine Lagerverwaltung für Hobbyraum und Wohnung: Was liegt in welcher Box
 - Nachbestellliste für Artikel, bei denen du einen Mindestbestand einträgst
 - Startseite mit Nachbestellliste, letzten Buchungen und Orten als Baum, für Handy, Tablet und Rechner
 - Fotos, Schlagwörter und eine Suche über alles
+- Etiketten mit QR-Code als PDF, für A4-Bögen mit 24 Stück (etwa HERMA 4670) und für Labeldrucker (62 × 29 mm und 23 × 23 mm)
 
-Etikettendruck und eine iOS-App sind geplant. Jeder Ort und jeder Artikel hat schon einen festen Kurzcode; `/o/KURZCODE` öffnet ihn.
+Der QR-Code öffnet den Ort oder Artikel direkt mit der Kamera des Handys, ganz ohne App. Eine iOS-App ist geplant.
 
 ## Starten
 

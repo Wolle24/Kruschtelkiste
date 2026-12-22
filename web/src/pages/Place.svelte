@@ -69,7 +69,7 @@
   </div>
   <aside>
   <h2>Über diesen Ort</h2>
-  <p>Kurzcode <span class="code">{place.code}</span></p>
+  <p>Kurzcode <span class="code">{place.code}</span> · <a href="/etiketten?codes={place.code}">Etikett drucken</a></p>
   <Photo url="/locations/{id}/photo" photo={place.photo} name={place.name} changed={load} />
   <div class="bar">
     <a class="button" href="/orte/{id}/bearbeiten">Bearbeiten oder umhängen</a>

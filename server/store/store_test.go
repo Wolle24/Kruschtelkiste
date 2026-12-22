@@ -301,3 +301,52 @@ func TestDashboard(t *testing.T) {
 		t.Fatalf("movement = %+v", m)
 	}
 }
+
+func TestLabels(t *testing.T) {
+	f := open(t)
+	room := f.place("Hobbyraum", 0)
+	box, err := f.Location(f.place("Box 1", room))
+	f.ok(err)
+	item, err := f.Item(f.item(ItemInput{Name: "Drohne"}))
+	f.ok(err)
+	got, err := f.Labels([]string{item.Code, box.Code})
+	f.ok(err)
+	if len(got) != 2 || got[0].Name != "Drohne" || got[1].Name != "Box 1" || len(got[1].Path) != 1 || got[1].Path[0] != "Hobbyraum" {
+		t.Fatalf("labels = %+v", got)
+	}
+	if _, err := f.Labels([]string{"FALSCH"}); err != ErrNotFound {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"", "lager.example.de", "ftp://x.de", "https://", "https://x.de/pfad", "https://u:p@x.de", "javascript:alert(1)"} {
+		f.refused(f.SetAddress(bad))
+	}
+	f.ok(f.SetAddress(" https://Lager.example.de:8090/ "))
+	if a, _ := f.Address(); a != "https://lager.example.de:8090" {
+		t.Fatal(a)
+	}
+}
+
+func TestUpgradeFromFirstVersion(t *testing.T) {
+	dir := t.TempDir()
+	all := migrations
+	migrations = all[:1]
+	s, err := Open(dir)
+	migrations = all
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateItem("test", ItemInput{Name: "Alt"}); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	if s, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if items, _ := s.Items("alt"); len(items) != 1 {
+		t.Fatal("the upgrade lost data")
+	}
+	if err := s.SetAddress("https://x.de"); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -122,7 +122,7 @@
   <aside>
   <Photo url="/items/{id}/photo" photo={item.photo} name={item.name} changed={load} />
   {#if item.notes}<p class="notes">{item.notes}</p>{/if}
-  <p>Kurzcode <span class="code">{item.code}</span></p>
+  <p>Kurzcode <span class="code">{item.code}</span> · <a href="/etiketten?codes={item.code}">Etikett drucken</a></p>
   <div class="bar">
     <a class="button" href="/artikel/{id}/bearbeiten">Bearbeiten</a>
     <button class="bad" onclick={remove}>Löschen</button>

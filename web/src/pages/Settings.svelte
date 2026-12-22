@@ -44,6 +44,8 @@
 <h1>Mehr</h1>
 <div class="bar"><span>Angemeldet als <strong>{app.user?.name}</strong></span><button class="right" onclick={logout}>Abmelden</button></div>
 
+<div class="bar"><a class="button" href="/etiketten">Etiketten drucken</a></div>
+
 <h2>Benutzer</h2>
 <p class="small quiet">Alle Benutzer sehen und ändern denselben Bestand.</p>
 <ul class="list">

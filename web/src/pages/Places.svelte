@@ -16,5 +16,5 @@
   {:else if app.places}
     <p>Noch gibt es keinen Ort.</p>
   {/if}
-  <div class="bar"><a class="button main" href="/orte/neu">Ort anlegen</a></div>
+  <div class="bar"><a class="button main" href="/orte/neu">Ort anlegen</a><a class="button" href="/etiketten">Etiketten drucken</a></div>
 </div>

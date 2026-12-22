@@ -18,8 +18,11 @@ import (
 //go:embed schema.sql
 var schema string
 
+//go:embed settings.sql
+var settings string
+
 // migrations are applied in order; PRAGMA user_version counts how many have run.
-var migrations = []string{schema}
+var migrations = []string{schema, settings}
 
 var ErrNotFound = errors.New("nicht gefunden")
 
