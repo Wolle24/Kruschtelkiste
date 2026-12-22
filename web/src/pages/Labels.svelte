@@ -25,7 +25,10 @@
   let saved = $state(stored())
   let skip = $state(0)
   let frame = $state(false)
-  let codes = $state((new URLSearchParams(location.search).get('codes') ?? '').split(',').filter(Boolean))
+  // How many labels each code gets; the order of selection is the order on the sheet.
+  let copies = $state<Record<string, number | null>>(
+    Object.fromEntries((new URLSearchParams(location.search).get('codes') ?? '').split(',').filter(Boolean).map((c) => [c, 1])),
+  )
   let filter = $state('')
   let items = $state<ItemWithPlaces[]>([])
 
@@ -50,6 +53,14 @@
     }, 'Adresse gespeichert')
   }
 
+  const badCopies = $derived(Object.values(copies).some((n) => !Number.isInteger(n) || n! < 1 || n! > 480))
+  const codes = $derived(badCopies ? [] : Object.entries(copies).flatMap(([code, n]) => Array<string>(n!).fill(code)))
+
+  function pick(code: string, on: boolean) {
+    if (on) copies[code] = 1
+    else delete copies[code]
+  }
+
   const format = $derived(formats.find((f) => f.id === saved.format))
   const has = (s: string) => s.toLowerCase().includes(filter.trim().toLowerCase())
   const places = $derived(tree(app.places ?? []).filter((p) => has(p.path + ' ' + p.place.code)))
@@ -68,6 +79,18 @@
   )
 </script>
 
+{#snippet row(code: string, name: string, stock = 0)}
+  <li>
+    <label class="check text"><input type="checkbox" checked={code in copies} onchange={(e) => pick(code, e.currentTarget.checked)} /> {name}</label>
+    {#if code in copies}
+      {#if stock > 1 && stock <= 480 && copies[code] !== stock}
+        <button aria-label="{name}: ein Etikett für jedes der {stock} vorhandenen" onclick={() => (copies[code] = stock)}>alle {stock}</button>
+      {/if}
+      <input class="count" type="number" min="1" max="480" aria-label="Anzahl Etiketten für {name}" bind:value={copies[code]} />
+    {/if}
+  </li>
+{/snippet}
+
 <h1>Etiketten</h1>
 {#if address !== null}
   <div class="cols">
@@ -75,14 +98,14 @@
       <h2>Was soll ein Etikett bekommen?</h2>
       <input type="search" aria-label="Auswahl filtern" placeholder="Filtern" bind:value={filter} />
       <div class="bar">
-        <span>{codes.length} ausgewählt</span>
-        {#if codes.length}<button class="right" onclick={() => (codes = [])}>Auswahl aufheben</button>{/if}
+        <span>{Object.keys(copies).length} ausgewählt</span>
+        {#if Object.keys(copies).length}<button class="right" onclick={() => (copies = {})}>Auswahl aufheben</button>{/if}
       </div>
       {#if places.length}
         <h3>Orte</h3>
         <ul class="list pick">
           {#each places as p (p.place.id)}
-            <li><label class="check text"><input type="checkbox" value={p.place.code} bind:group={codes} /> {p.path}</label></li>
+            {@render row(p.place.code, p.path)}
           {/each}
         </ul>
       {/if}
@@ -90,7 +113,7 @@
         <h3>Artikel</h3>
         <ul class="list pick">
           {#each goods as i (i.id)}
-            <li><label class="check text"><input type="checkbox" value={i.code} bind:group={codes} /> {i.name}</label></li>
+            {@render row(i.code, i.name, i.counting === 'exact' && Number.isInteger(i.total) ? i.total : 0)}
           {/each}
         </ul>
       {/if}
@@ -139,6 +162,7 @@
         {#if badShift}<p class="small bad">Bitte Zahlen zwischen −10 und 10 eingeben.</p>{/if}
       </details>
 
+      {#if badCopies}<p class="bad">Bitte bei jeder Auswahl eine Anzahl ab 1 eintragen.</p>{/if}
       {#if tooMany}<p class="bad">Bitte höchstens 480 Etiketten auf einmal drucken.</p>{/if}
       <div class="bar">
         {#if codes.length && !tooMany && !badShift && !editing}
@@ -159,6 +183,7 @@
   label.check input { flex: none; }
   /* Keeps the print settings within reach below long lists. */
   .pick { max-height: 24rem; overflow-y: auto; }
+  .count { width: 4.75rem; margin: 0; text-align: right; }
   .address { overflow-wrap: anywhere; }
   .bad { color: var(--bad); }
   fieldset { border: 0; padding: 0; margin: 1rem 0; }
