@@ -1,6 +1,17 @@
 <script lang="ts">
+  import { Badge } from '$lib/components/ui/badge'
+  import { Button } from '$lib/components/ui/button'
+  import Archive from '@lucide/svelte/icons/archive'
+  import CircleCheck from '@lucide/svelte/icons/circle-check'
+  import History from '@lucide/svelte/icons/history'
+  import Plus from '@lucide/svelte/icons/plus'
   import { amount, api, app, attempt, change, kinds, when, type Dashboard } from '../lib.svelte'
   import PlaceTree from '../parts/PlaceTree.svelte'
+  import Head from '../parts/Head.svelte'
+  import Nothing from '../parts/Nothing.svelte'
+  import Row from '../parts/Row.svelte'
+  import Rows from '../parts/Rows.svelte'
+  import Search from '../parts/Search.svelte'
   import SearchResults from '../parts/SearchResults.svelte'
   import Thumb from '../parts/Thumb.svelte'
 
@@ -9,72 +20,66 @@
   let data = $state<Dashboard | null>(null)
   attempt(async () => (data = await api('GET', '/dashboard')))
 
-  function clear() {
+  $effect(() => {
     if (!query) history.replaceState(null, '', '/')
-  }
+  })
 </script>
 
-<h1>Was suchst du?</h1>
-<input class="search" type="search" aria-label="Suche" placeholder="Name, Schlagwort oder Kurzcode" bind:value={query} oninput={clear} />
+<Head title="Was suchst du?">
+  <Button href="/artikel/neu"><Plus /> Artikel anlegen</Button>
+</Head>
+<Search large bind:value={query} />
 
 {#if query.trim()}
   <SearchResults {query} />
 {:else if data && app.places}
   {#if !app.places.length}
-    <p>Noch ist alles leer. Lege zuerst einen Ort an, zum Beispiel den Hobbyraum.</p>
-    <a class="button main" href="/orte/neu">Ersten Ort anlegen</a>
-  {:else}
-    <div class="bar">
-      <a class="button main" href="/artikel/neu">Artikel anlegen</a>
-      <span class="small quiet">{data.items} Artikel an {app.places.length} {app.places.length === 1 ? 'Ort' : 'Orten'}</span>
+    <div class="mt-6">
+      <Nothing icon={Archive} title="Noch ist alles leer" text="Lege zuerst einen Ort an, zum Beispiel den Hobbyraum.">
+        <Button href="/orte/neu">Ersten Ort anlegen</Button>
+      </Nothing>
     </div>
-    <div class="cards">
-      <section>
-        <h2>Nachbestellen {#if data.reorder.length}<span class="badge">{data.reorder.length}</span>{/if}</h2>
+  {:else}
+    <p class="quiet mt-3 px-1">{data.items} Artikel an {app.places.length} {app.places.length === 1 ? 'Ort' : 'Orten'}</p>
+    <div class="mt-8 grid items-start gap-8 @3xl:grid-cols-2">
+      <section class="min-w-0">
+        <h2 class="section-title flex items-center gap-2">Nachbestellen
+          {#if data.reorder.length}<Badge class="bg-warning/12 text-warning">{data.reorder.length}</Badge>{/if}</h2>
         {#if data.reorder.length}
-          <ul class="list">
+          <Rows>
             {#each data.reorder.slice(0, shown) as i (i.id)}
-              <li><Thumb photo={i.photo} /><a class="text" href="/artikel/{i.id}"><strong>{i.name}</strong></a> noch {amount(i, i.total)}</li>
+              <Row class="hover:bg-muted/50"><Thumb photo={i.photo} /><a class="min-w-0 flex-1 font-medium wrap-anywhere after:absolute after:inset-0" href="/artikel/{i.id}">{i.name}</a>
+                <span class="quiet">noch {amount(i, i.total)}</span></Row>
             {/each}
-          </ul>
-          {#if data.reorder.length > shown}<a href="/nachbestellen">Alle {data.reorder.length} anzeigen</a>{/if}
+          </Rows>
+          {#if data.reorder.length > shown}<Button class="mt-2" variant="link" href="/nachbestellen">Alle {data.reorder.length} anzeigen</Button>{/if}
         {:else}
-          <p class="quiet">Nichts ist knapp.</p>
+          <Nothing icon={CircleCheck} title="Nichts ist knapp" />
         {/if}
       </section>
-      <section class="places">
-        <h2>Orte</h2>
-        <div class="box"><PlaceTree /></div>
+      <!-- On wide screens the tree is always visible in the side bar. -->
+      <section class="min-w-0 lg:hidden">
+        <h2 class="section-title">Orte</h2>
+        <div class="panel p-2"><PlaceTree /></div>
       </section>
-      <section>
-        <h2>Letzte Buchungen</h2>
+      <section class="min-w-0">
+        <h2 class="section-title">Letzte Buchungen</h2>
         {#if data.movements.length}
-          <ul class="list">
+          <Rows>
             {#each data.movements as m (m.id)}
-              <li>
-                <a class="text" href="/artikel/{m.item.id}">
-                  <strong class={{ undone: m.undone }}>{m.item.name}</strong>
-                  <span class="small quiet">{kinds[m.kind]} · {m.location?.name ?? 'gelöschter Ort'} · {when(m)}</span>
-                </a>
-                <span class={{ undone: m.undone }}>{m.kind === 'move' && m.item.counting === 'exact' ? amount(m.item, m.delta) : change(m.item, m)}</span>
-              </li>
+              <Row class="hover:bg-muted/50">
+                <div class="min-w-0 flex-1">
+                  <a class={['font-medium wrap-anywhere after:absolute after:inset-0', m.undone && 'line-through']} href="/artikel/{m.item.id}">{m.item.name}</a>
+                  <div class="quiet">{kinds[m.kind]} · {m.location?.name ?? 'gelöschter Ort'} · {when(m)}</div>
+                </div>
+                <span class={['text-sm tabular-nums', m.undone && 'line-through']}>{m.kind === 'move' && m.item.counting === 'exact' ? amount(m.item, m.delta) : change(m.item, m)}</span>
+              </Row>
             {/each}
-          </ul>
+          </Rows>
         {:else}
-          <p class="quiet">Noch wurde nichts gebucht.</p>
+          <Nothing icon={History} title="Noch wurde nichts gebucht" />
         {/if}
       </section>
     </div>
   {/if}
 {/if}
-
-<style>
-  .search { font-size: 1.2rem; min-height: 3.5rem; padding: .75rem 1rem; margin: 0; }
-  .undone { text-decoration: line-through; }
-  .box { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: .5rem; }
-  @container (min-width: 46rem) {
-    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; align-items: start; }
-  }
-  /* From here on the tree is always visible in the side bar. */
-  @media (min-width: 64rem) { .places { display: none; } }
-</style>

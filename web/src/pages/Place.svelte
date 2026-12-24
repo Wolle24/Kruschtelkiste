@@ -1,5 +1,17 @@
 <script lang="ts">
-  import { api, attempt, go, loadPlaces, type LocationDetail } from '../lib.svelte'
+  import * as Breadcrumb from '$lib/components/ui/breadcrumb'
+  import { Button } from '$lib/components/ui/button'
+  import ClipboardCheck from '@lucide/svelte/icons/clipboard-check'
+  import PackageOpen from '@lucide/svelte/icons/package-open'
+  import Plus from '@lucide/svelte/icons/plus'
+  import Printer from '@lucide/svelte/icons/printer'
+  import Head from '../parts/Head.svelte'
+  import Low from '../parts/Low.svelte'
+  import More from '../parts/More.svelte'
+  import Nothing from '../parts/Nothing.svelte'
+  import Row from '../parts/Row.svelte'
+  import Rows from '../parts/Rows.svelte'
+  import { api, ask, attempt, go, loadPlaces, type LocationDetail } from '../lib.svelte'
   import Photo from '../parts/Photo.svelte'
   import Stepper from '../parts/Stepper.svelte'
   import Thumb from '../parts/Thumb.svelte'
@@ -12,8 +24,8 @@
   }
   $effect(() => { attempt(load) })
 
-  const remove = () =>
-    confirm(`„${place!.name}“ löschen?`) &&
+  const remove = async () =>
+    (await ask({ title: `„${place!.name}“ löschen?`, action: 'Löschen', danger: true })) &&
     attempt(async () => {
       await api('DELETE', `/locations/${id}`)
       go(place!.parent_id ? `/orte/${place!.parent_id}` : '/orte', true)
@@ -21,60 +33,69 @@
 </script>
 
 {#if place}
-  <p class="small">
-    <a href="/orte">Orte</a>
-    {#each place.path.slice(0, -1) as p}{' → '}<a href="/orte/{p.id}">{p.name}</a>{/each}
-  </p>
-  <h1>{place.name}</h1>
-  {#if place.notes}<p class="notes">{place.notes}</p>{/if}
-
-  <div class="cols">
-  <div class="first">
-  <h2>Inhalt</h2>
-  {#if place.contents.length}
-    <ul class="list">
-      {#each place.contents as c (c.id)}
-        <li>
-          <Thumb photo={c.photo} />
-          <a class="text" href="/artikel/{c.id}">
-            <strong>{c.name}</strong>
-            {#if c.low}<span class="badge">nachbestellen</span>{/if}
-          </a>
-          <Stepper item={c} place={id} qty={c.qty} changed={load} />
-        </li>
+  <Breadcrumb.Root class="mb-2" aria-label="Pfad">
+    <Breadcrumb.List>
+      <Breadcrumb.Item><Breadcrumb.Link href="/orte">Orte</Breadcrumb.Link></Breadcrumb.Item>
+      {#each place.path.slice(0, -1) as p (p.id)}
+        <Breadcrumb.Separator />
+        <Breadcrumb.Item><Breadcrumb.Link href="/orte/{p.id}">{p.name}</Breadcrumb.Link></Breadcrumb.Item>
       {/each}
-    </ul>
-  {:else}
-    <p class="quiet">Hier liegt direkt nichts.</p>
-  {/if}
-  <div class="bar">
-    <a class="button main" href="/artikel/neu?ort={id}">Etwas hineinlegen</a>
-    <a class="button" href="/orte/{id}/inventar">Inventar</a>
-  </div>
+    </Breadcrumb.List>
+  </Breadcrumb.Root>
+  <Head title={place.name}>
+    <Button href="/artikel/neu?ort={id}"><Plus /> Etwas hineinlegen</Button>
+    <Button variant="secondary" href="/orte/{id}/inventar"><ClipboardCheck /> Inventar</Button>
+    <More edit="/orte/{id}/bearbeiten" {remove} />
+  </Head>
 
-  <h2>Orte darin</h2>
-  {#if place.children.length}
-    <ul class="list">
-      {#each place.children as c (c.id)}
-        <li>
-          <Thumb photo={c.photo} />
-          <a class="text" href="/orte/{c.id}">{c.name}</a>
-          {#if c.items}<span class="small quiet">{c.items} Artikel</span>{/if}
-        </li>
-      {/each}
-    </ul>
-  {/if}
-  <div class="bar"><a class="button" href="/orte/neu?in={id}">Ort darin anlegen</a></div>
+  <div class="grid items-start gap-8 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+    <div class="min-w-0">
+      <h2 class="section-title">Inhalt</h2>
+      {#if place.contents.length}
+        <Rows>
+          {#each place.contents as c (c.id)}
+            <Row>
+              <Thumb photo={c.photo} />
+              <!-- The name keeps the full width as long as the row is narrow. -->
+              <div class="flex min-w-0 flex-1 flex-col gap-2 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <a class="font-medium wrap-anywhere hover:underline" href="/artikel/{c.id}">{c.name}</a>
+                  {#if c.low}<Low />{/if}
+                </div>
+                <div class="flex shrink-0"><Stepper item={c} place={id} qty={c.qty} changed={load} /></div>
+              </div>
+            </Row>
+          {/each}
+        </Rows>
+      {:else}
+        <Nothing icon={PackageOpen} title="Hier liegt direkt nichts" />
+      {/if}
 
-  </div>
-  <aside>
-  <h2>Über diesen Ort</h2>
-  <p>Kurzcode <span class="code">{place.code}</span> · <a href="/etiketten?codes={place.code}">Etikett drucken</a></p>
-  <Photo url="/locations/{id}/photo" photo={place.photo} name={place.name} changed={load} />
-  <div class="bar">
-    <a class="button" href="/orte/{id}/bearbeiten">Bearbeiten oder umhängen</a>
-    <button class="bad" onclick={remove}>Löschen</button>
-  </div>
-  </aside>
+      <h2 class="section-title">Orte darin</h2>
+      {#if place.children.length}
+        <Rows class="mb-3">
+          {#each place.children as c (c.id)}
+            <Row class="hover:bg-muted/50">
+              <Thumb photo={c.photo} place />
+              <a class="min-w-0 flex-1 font-medium wrap-anywhere after:absolute after:inset-0" href="/orte/{c.id}">{c.name}</a>
+              {#if c.items}<span class="quiet">{c.items} Artikel</span>{/if}
+            </Row>
+          {/each}
+        </Rows>
+      {/if}
+      <Button variant="secondary" href="/orte/neu?in={id}"><Plus /> Ort darin anlegen</Button>
+    </div>
+
+    <aside class="min-w-0">
+      <h2 class="section-title">Über diesen Ort</h2>
+      <div class="panel grid gap-4 p-4">
+        {#if place.notes}<p class="text-sm whitespace-pre-wrap wrap-anywhere">{place.notes}</p>{/if}
+        <div><Photo url="/locations/{id}/photo" photo={place.photo} name={place.name} changed={load} /></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+          <span class="quiet">Kurzcode <span class="code font-mono tracking-widest text-foreground">{place.code}</span></span>
+          <Button variant="secondary" size="sm" href="/etiketten?codes={place.code}"><Printer /> Etikett drucken</Button>
+        </div>
+      </div>
+    </aside>
   </div>
 {/if}

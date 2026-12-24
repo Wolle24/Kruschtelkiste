@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
+  import Labelled from '../parts/Labelled.svelte'
   import { api, app, attempt, type User } from '../lib.svelte'
 
   let code = $state('')
@@ -18,20 +21,24 @@
   }
 </script>
 
-<div class="narrow">
-<h1>Kruschtelkiste</h1>
-{#if app.setup}
-  <p>Willkommen! Lege den ersten Benutzer an. Den Einrichtungscode findest du im Log des Containers.</p>
-{/if}
-<form onsubmit={submit}>
-  {#if app.setup}
-    <label>Einrichtungscode <input bind:value={code} required autocomplete="off" autocapitalize="characters" /></label>
-  {/if}
-  <label>Name <input bind:value={name} required autocomplete="username" autocapitalize="none" /></label>
-  <label>Passwort
-    <input type="password" bind:value={password} required autocomplete={app.setup ? 'new-password' : 'current-password'} />
-    {#if app.setup}<span class="hint small quiet">Mindestens 10 Zeichen</span>{/if}
-  </label>
-  <button class="main" disabled={busy}>{app.setup ? 'Loslegen' : 'Anmelden'}</button>
-</form>
+<div class="w-full max-w-sm">
+  <div class="mb-6 text-center">
+    <img src="/icon.svg" alt="" class="mx-auto mb-4 size-16" />
+    <h1 class="text-2xl font-bold tracking-tight">Kruschtelkiste</h1>
+    {#if app.setup}<p class="quiet mt-2">Willkommen! Lege den ersten Benutzer an. Den Einrichtungscode findest du im Log des Containers.</p>{/if}
+  </div>
+  <form onsubmit={submit} class="panel grid gap-5 p-6">
+    {#if app.setup}
+      <Labelled label="Einrichtungscode">
+        {#snippet children(id)}<Input {id} bind:value={code} required autocomplete="off" autocapitalize="characters" />{/snippet}
+      </Labelled>
+    {/if}
+    <Labelled label="Name">
+      {#snippet children(id)}<Input {id} bind:value={name} required autocomplete="username" autocapitalize="none" />{/snippet}
+    </Labelled>
+    <Labelled label="Passwort" hint={app.setup ? 'Mindestens 10 Zeichen' : ''}>
+      {#snippet children(id)}<Input {id} type="password" bind:value={password} required autocomplete={app.setup ? 'new-password' : 'current-password'} />{/snippet}
+    </Labelled>
+    <Button type="submit" size="lg" disabled={busy}>{app.setup ? 'Loslegen' : 'Anmelden'}</Button>
+  </form>
 </div>

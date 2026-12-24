@@ -1,5 +1,7 @@
 <script lang="ts">
+  import * as Select from '$lib/components/ui/native-select'
   import { app, tree } from '../lib.svelte'
+  import Labelled from './Labelled.svelte'
 
   let { value = $bindable(), label, empty = 'Bitte wählen', without = null }:
     { value: number | null; label: string; empty?: string; without?: number | null } = $props()
@@ -14,9 +16,11 @@
   })
 </script>
 
-<label>{label}
-  <select bind:value>
-    <option value={null}>{empty}</option>
-    {#each options as o (o.place.id)}<option value={o.place.id}>{o.path}</option>{/each}
-  </select>
-</label>
+<Labelled {label}>
+  {#snippet children(id)}
+    <Select.Root {id} class="w-full" bind:value>
+      <Select.Option value={null}>{empty}</Select.Option>
+      {#each options as o (o.place.id)}<Select.Option value={o.place.id}>{o.path}</Select.Option>{/each}
+    </Select.Root>
+  {/snippet}
+</Labelled>

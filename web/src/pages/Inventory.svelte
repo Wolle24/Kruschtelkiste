@@ -1,11 +1,22 @@
 <script lang="ts">
-  import { amount, api, attempt, go, levels, parseQty, pathText, showQty, type Item, type ItemWithPlaces, type LocationDetail } from '../lib.svelte'
+  import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
+  import { Input } from '$lib/components/ui/input'
+  import * as Select from '$lib/components/ui/native-select'
+  import PackageOpen from '@lucide/svelte/icons/package-open'
+  import Plus from '@lucide/svelte/icons/plus'
+  import Head from '../parts/Head.svelte'
+  import Nothing from '../parts/Nothing.svelte'
+  import Row from '../parts/Row.svelte'
+  import Rows from '../parts/Rows.svelte'
+  import Search from '../parts/Search.svelte'
+  import { amount, api, ask, attempt, go, levels, parseQty, pathText, showQty, type Item, type ItemWithPlaces, type LocationDetail } from '../lib.svelte'
 
   let { id }: { id: number } = $props()
-  type Row = { item: Item; before: number; text: string; checked: boolean }
+  type Line = { item: Item; before: number; text: string; checked: boolean }
 
   let place = $state<LocationDetail | null>(null)
-  let rows = $state<Row[]>([])
+  let rows = $state<Line[]>([])
   let query = $state('')
   let found = $state<ItemWithPlaces[]>([])
   let busy = $state(false)
@@ -35,7 +46,7 @@
     }
   })
 
-  const after = (r: Row) => {
+  const after = (r: Line) => {
     const qty = parseQty(r.text)
     return qty === null ? '?' : amount(r.item, qty)
   }
@@ -50,7 +61,7 @@
   const left = $derived(rows.filter((r) => !r.checked).length)
 
   async function save() {
-    if (left && !confirm(`${left} Artikel sind noch nicht geprüft. Trotzdem speichern?`)) return
+    if (left && !(await ask({ title: `${left} Artikel sind noch nicht geprüft`, text: 'Ihre Mengen bleiben, wie sie sind.', action: 'Trotzdem speichern' }))) return
     busy = true
     // Only what was counted is sent, so a booking made meanwhile elsewhere stays untouched.
     const counts = rows.filter((r) => r.checked).map((r) => ({ item_id: r.item.id, qty: parseQty(r.text) }))
@@ -63,63 +74,57 @@
 </script>
 
 {#if place}
-<div class="narrow">
-  <p class="small quiet">{pathText(place.path)}</p>
-  <h1>Inventar: {place.name}</h1>
-  <p>Hake ab, was stimmt, oder trage die richtige Menge ein. Was fehlt, setzt du auf 0.</p>
+  <div class="max-w-3xl">
+    <p class="quiet mb-1">{pathText(place.path)}</p>
+    <Head title="Inventar: {place.name}" />
+    <p class="quiet mb-4 px-1">Hake ab, was stimmt, oder trage die richtige Menge ein. Was fehlt, setzt du auf 0.</p>
 
-  {#if rows.length}
-    <ul class="list">
-      {#each rows as r (r.item.id)}
-        <li>
-          <label class="check text"><input type="checkbox" bind:checked={r.checked} /> {r.item.name}</label>
-          {#if r.item.counting === 'rough'}
-            <select class="qty" aria-label="Füllstand von {r.item.name}" bind:value={r.text} onchange={() => (r.checked = true)}>
-              {#each levels as l, n}<option value={String(n)}>{l}</option>{/each}
-            </select>
-          {:else}
-            <input class="qty" inputmode="decimal" aria-label="Menge von {r.item.name}" aria-invalid={parseQty(r.text) === null}
-              bind:value={r.text} oninput={() => (r.checked = true)} />
-            <span class="small quiet unit">{r.item.unit}</span>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <p class="quiet">Laut Liste ist hier nichts. Füge hinzu, was du findest.</p>
-  {/if}
+    {#if rows.length}
+      <Rows>
+        {#each rows as r (r.item.id)}
+          <Row>
+            <Checkbox id="r{r.item.id}" class="size-6 rounded-full [&_svg]:size-4!" bind:checked={r.checked} />
+            <label for="r{r.item.id}" class="min-w-0 flex-1 py-1.5 font-medium wrap-anywhere">{r.item.name}</label>
+            {#if r.item.counting === 'rough'}
+              <Select.Root class="w-28" aria-label="Füllstand von {r.item.name}" bind:value={r.text} onchange={() => (r.checked = true)}>
+                {#each levels as l, n}<Select.Option value={String(n)}>{l}</Select.Option>{/each}
+              </Select.Root>
+            {:else}
+              <Input class="w-20 text-right" inputmode="decimal" aria-label="Menge von {r.item.name}" aria-invalid={parseQty(r.text) === null}
+                bind:value={r.text} oninput={() => (r.checked = true)} />
+              <span class="quiet w-12 truncate">{r.item.unit}</span>
+            {/if}
+          </Row>
+        {/each}
+      </Rows>
+    {:else}
+      <Nothing icon={PackageOpen} title="Laut Liste ist hier nichts" text="Füge hinzu, was du findest." />
+    {/if}
 
-  <label>Liegt noch etwas drin?
-    <input type="search" bind:value={query} placeholder="Artikel suchen" />
-  </label>
-  {#if found.length}
-    <ul class="list">
-      {#each found as i (i.id)}<li><span class="text">{i.name}</span><button onclick={() => add(i)}>Hinzufügen</button></li>{/each}
-    </ul>
-  {:else if query.trim()}
-    <p class="small quiet">Nichts gefunden. Neue Artikel legst du nach dem Speichern über „Etwas hineinlegen“ an.</p>
-  {/if}
+    <h2 class="section-title">Liegt noch etwas drin?</h2>
+    <Search bind:value={query} label="Artikel suchen" placeholder="Artikel suchen" />
+    {#if found.length}
+      <Rows class="mt-3">
+        {#each found as i (i.id)}
+          <Row><span class="min-w-0 flex-1 wrap-anywhere">{i.name}</span><Button variant="secondary" size="sm" onclick={() => add(i)}><Plus /> Hinzufügen</Button></Row>
+        {/each}
+      </Rows>
+    {:else if query.trim()}
+      <p class="quiet mt-3 px-1">Nichts gefunden. Neue Artikel legst du nach dem Speichern über „Etwas hineinlegen“ an.</p>
+    {/if}
 
-  <h2>Abweichungen</h2>
-  {#if changes.length}
-    <ul class="list">
-      {#each changes as r (r.item.id)}
-        <li><span class="text">{r.item.name}</span>{amount(r.item, r.before)} → {after(r)}</li>
-      {/each}
-    </ul>
-  {:else}
-    <p class="quiet">Keine.</p>
-  {/if}
-  <div class="bar">
-    <button class="main" disabled={busy || broken || left === rows.length} onclick={save}>Inventar speichern</button>
-    <a class="button" href="/orte/{id}">Abbrechen</a>
-    {#if left}<span class="small quiet">{left} noch offen</span>{/if}
+    {#if changes.length}
+      <h2 class="section-title">Abweichungen</h2>
+      <Rows>
+        {#each changes as r (r.item.id)}
+          <Row><span class="min-w-0 flex-1 wrap-anywhere">{r.item.name}</span><span class="text-sm tabular-nums">{amount(r.item, r.before)} → {after(r)}</span></Row>
+        {/each}
+      </Rows>
+    {/if}
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <Button size="lg" disabled={busy || broken || left === rows.length} onclick={save}>Inventar speichern</Button>
+      <Button size="lg" variant="secondary" href="/orte/{id}">Abbrechen</Button>
+      {#if left}<span class="quiet">{left} noch offen</span>{/if}
+    </div>
   </div>
-</div>
 {/if}
-
-<style>
-  label.check { margin: 0; font-weight: 400; }
-  .unit { width: 3.5rem; }
-  [aria-invalid='true'] { border-color: var(--bad); }
-</style>

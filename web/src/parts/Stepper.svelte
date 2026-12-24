@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
+  import * as Select from '$lib/components/ui/native-select'
+  import Minus from '@lucide/svelte/icons/minus'
+  import Plus from '@lucide/svelte/icons/plus'
   import { amount, api, attempt, levels, parseQty, showQty, type Item } from '../lib.svelte'
 
   let { item, place, qty, changed }: { item: Item; place: number; qty: number; changed: () => unknown } = $props()
@@ -24,30 +29,27 @@
     send({ qty: value }, 'Menge korrigiert')
   }
 
-  const focus = (el: HTMLInputElement) => el.select()
+  let field = $state<HTMLInputElement | null>(null)
+  $effect(() => field?.select())
 </script>
 
 {#if item.counting === 'rough'}
-  <select class="qty" aria-label="Füllstand von {item.name}" value={qty} disabled={busy}
+  <Select.Root class="w-28" aria-label="Füllstand von {item.name}" value={qty} disabled={busy}
     onchange={(e) => send({ qty: Number(e.currentTarget.value) })}>
-    {#each levels as l, n}<option value={n}>{l}</option>{/each}
-  </select>
+    {#each levels as l, n}<Select.Option value={n}>{l}</Select.Option>{/each}
+  </Select.Root>
 {:else if editing}
-  <form onsubmit={save}>
-    <input class="qty" inputmode="decimal" aria-label="Neue Menge von {item.name}" bind:value={text} {@attach focus} />
-    <button class="main" disabled={parseQty(text) === null}>OK</button>
+  <form onsubmit={save} class="flex items-center gap-2">
+    <Input class="w-24 text-right" inputmode="decimal" aria-label="Neue Menge von {item.name}" bind:value={text} bind:ref={field} />
+    <Button type="submit" disabled={parseQty(text) === null}>OK</Button>
   </form>
 {:else}
-  <div class="stepper">
-    <button aria-label="{item.name}: eins entnehmen" disabled={busy || qty <= 0} onclick={() => send({ delta: -Math.min(1, qty) })}>−</button>
-    <button class="value" aria-label="{amount(item, qty)}, Menge ändern" disabled={busy}
-      onclick={() => { text = showQty(qty); editing = true }}>{amount(item, qty)}</button>
-    <button aria-label="{item.name}: eins dazulegen" disabled={busy} onclick={() => send({ delta: 1 })}>+</button>
+  <div class="flex items-center rounded-full bg-secondary p-0.5">
+    <Button variant="ghost" size="icon-sm" data-square class="hover:bg-card" aria-label="{item.name}: eins entnehmen" disabled={busy || qty <= 0}
+      onclick={() => send({ delta: -Math.min(1, qty) })}><Minus /></Button>
+    <Button variant="ghost" size="sm" class="min-w-20 px-2 tabular-nums hover:bg-card" aria-label="{amount(item, qty)}, Menge ändern" disabled={busy}
+      onclick={() => { text = showQty(qty); editing = true }}>{amount(item, qty)}</Button>
+    <Button variant="ghost" size="icon-sm" data-square class="hover:bg-card" aria-label="{item.name}: eins dazulegen" disabled={busy}
+      onclick={() => send({ delta: 1 })}><Plus /></Button>
   </div>
 {/if}
-
-<style>
-  .stepper, form { display: flex; gap: .25rem; align-items: center; }
-  .stepper button { padding: 0; width: 2.75rem; font-size: 1.2rem; }
-  .stepper button.value { width: auto; min-width: 4.5rem; padding: 0 .4rem; font-size: 1rem; border-color: transparent; background: none; }
-</style>

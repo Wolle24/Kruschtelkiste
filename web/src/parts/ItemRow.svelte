@@ -1,25 +1,23 @@
 <script lang="ts">
   import { amount, pathText, type ItemWithPlaces } from '../lib.svelte'
+  import Low from './Low.svelte'
+  import Row from './Row.svelte'
   import Thumb from './Thumb.svelte'
 
   let { item }: { item: ItemWithPlaces } = $props()
 </script>
 
-<li>
+<Row class="hover:bg-muted/50">
   <Thumb photo={item.photo} />
-  <a class="text" href="/artikel/{item.id}">
-    <span><strong>{item.name}</strong>{#if item.low}<span class="badge">nachbestellen</span>{/if}</span>
-    <span class="small quiet">
+  <div class="grid min-w-0 flex-1 gap-x-4 gap-y-0.5 @2xl:grid-cols-2 @2xl:items-center">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <a class="font-medium wrap-anywhere after:absolute after:inset-0" href="/artikel/{item.id}">{item.name}</a>
+      {#if item.low}<Low />{/if}
+    </div>
+    <div class="quiet">
       {#each item.places as p}
-        <span class="place">{pathText(p.path)}: {amount(item, p.qty)}</span>
+        <div>{pathText(p.path)}: {amount(item, p.qty)}</div>
       {:else}Liegt gerade nirgends{/each}
-    </span>
-  </a>
-</li>
-
-<style>
-  .place { display: block; }
-  @container (min-width: 44rem) {
-    .text { display: grid; grid-template-columns: minmax(0, 1fr) 55cqw; gap: 1rem; align-items: center; }
-  }
-</style>
+    </div>
+  </div>
+</Row>

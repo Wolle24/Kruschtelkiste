@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+  import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import { app, type Location } from '../lib.svelte'
 
   let { current = 0 }: { current?: number } = $props()
@@ -35,21 +36,25 @@
 </script>
 
 {#snippet branch(parent: number | null)}
-  <ul>
+  <ul class={parent === null ? '' : 'pl-4'}>
     {#each children.get(parent) ?? [] as place (place.id)}{@render row(place)}{/each}
   </ul>
 {/snippet}
 
 {#snippet row(place: Location)}
   <li>
-    <div>
+    <div class="flex items-center">
       {#if children.has(place.id)}
-        <button aria-expanded={expanded(place.id)} aria-label="Orte in {place.name}" disabled={around.includes(place.id)} onclick={() => toggle(place.id)}>
-          <span class={{ expanded: expanded(place.id) }}>›</span>
+        <button class="grid h-9 w-7 shrink-0 place-items-center rounded-lg text-muted-foreground disabled:opacity-60" aria-expanded={expanded(place.id)}
+          aria-label="Orte in {place.name}" disabled={around.includes(place.id)} onclick={() => toggle(place.id)}>
+          <ChevronRight class={['size-4 transition-transform', expanded(place.id) && 'rotate-90']} />
         </button>
-      {:else}<span class="gap"></span>{/if}
-      <a href="/orte/{place.id}" aria-current={place.id === current ? 'page' : undefined}>{place.name}</a>
-      {#if place.items}<span class="small quiet" title="Artikel direkt an diesem Ort">{place.items}</span>{/if}
+      {:else}<span class="w-7 shrink-0"></span>{/if}
+      <a href="/orte/{place.id}" aria-current={place.id === current ? 'page' : undefined}
+        class="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-2 text-sm hover:bg-muted aria-[current]:bg-accent aria-[current]:font-semibold aria-[current]:text-primary">
+        <span class="min-w-0 flex-1 wrap-anywhere">{place.name}</span>
+        {#if place.items}<span class="text-xs font-normal text-muted-foreground" title="Artikel direkt an diesem Ort">{place.items}</span>{/if}
+      </a>
     </div>
     {#if expanded(place.id) && children.has(place.id)}{@render branch(place.id)}{/if}
   </li>
@@ -58,18 +63,5 @@
 {#if app.places?.length}
   {@render branch(null)}
 {:else if app.places}
-  <p class="small quiet">Noch keiner</p>
+  <p class="quiet px-3">Noch keiner</p>
 {/if}
-
-<style>
-  ul { list-style: none; margin: 0; padding: 0; }
-  ul ul { padding-left: .9rem; }
-  div { display: flex; align-items: center; padding-right: .6rem; }
-  a { flex: 1; min-width: 0; padding: .55rem .4rem; border-radius: .5rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-  a[aria-current] { background: var(--bg); color: var(--main); font-weight: 700; }
-  button, .gap { flex: none; width: 2rem; min-height: 2.5rem; padding: 0; border: 0; background: none; font-size: 1.3rem; color: var(--quiet); }
-  button span { transition: rotate .15s; }
-  .expanded { rotate: 90deg; }
-  p { padding: 0 .75rem; }
-  @media (hover: hover) { a:hover { text-decoration: underline; } }
-</style>

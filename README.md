@@ -69,6 +69,8 @@ cd web && npm ci && npm run dev  # Oberfläche mit Live-Reload
 
 Eigenes Image: `docker build -t ghcr.io/wolle24/kruschtelkiste:latest .`
 
+Die Oberfläche nutzt Svelte 5, Tailwind CSS und Bausteine von [shadcn-svelte](web/src/lib/components/README.md).
+
 Tests: `go test ./...` in `server`, `npm run check` in `web`.
 
 ## Lizenz

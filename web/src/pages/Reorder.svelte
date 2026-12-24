@@ -1,4 +1,12 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
+  import CircleCheck from '@lucide/svelte/icons/circle-check'
+  import Share from '@lucide/svelte/icons/share'
+  import Head from '../parts/Head.svelte'
+  import Nothing from '../parts/Nothing.svelte'
+  import Row from '../parts/Row.svelte'
+  import Rows from '../parts/Rows.svelte'
+  import Thumb from '../parts/Thumb.svelte'
   import { amount, api, attempt, say, type ItemWithPlaces } from '../lib.svelte'
 
   let items = $state<ItemWithPlaces[] | null>(null)
@@ -19,20 +27,24 @@
   }
 </script>
 
-<div class="narrow">
-<h1>Nachbestellen</h1>
-{#if items?.length}
-  <ul class="list">
-    {#each items as i (i.id)}
-      <li>
-        <a class="text" href="/artikel/{i.id}"><strong>{i.name}</strong>
-          <span class="small quiet">Nachbestellen ab {amount(i, i.min_qty!)}</span></a>
-        <span>noch {amount(i, i.total)}</span>
-      </li>
-    {/each}
-  </ul>
-  <div class="bar"><button onclick={share}>Liste teilen</button></div>
-{:else if items}
-  <p>Alles da. Hier erscheinen Artikel, bei denen du „Erinnern, wenn es knapp wird“ eingeschaltet hast.</p>
-{/if}
+<div class="max-w-3xl">
+  <Head title="Nachbestellen">
+    {#if items?.length}<Button variant="secondary" onclick={share}><Share /> Liste teilen</Button>{/if}
+  </Head>
+  {#if items?.length}
+    <Rows>
+      {#each items as i (i.id)}
+        <Row class="hover:bg-muted/50">
+          <Thumb photo={i.photo} />
+          <div class="min-w-0 flex-1">
+            <a class="font-medium wrap-anywhere after:absolute after:inset-0" href="/artikel/{i.id}">{i.name}</a>
+            <div class="quiet">Nachbestellen ab {amount(i, i.min_qty!)}</div>
+          </div>
+          <span class="text-sm">noch {amount(i, i.total)}</span>
+        </Row>
+      {/each}
+    </Rows>
+  {:else if items}
+    <Nothing icon={CircleCheck} title="Alles da" text="Hier erscheinen Artikel, bei denen du „Erinnern, wenn es knapp wird“ eingeschaltet hast." />
+  {/if}
 </div>

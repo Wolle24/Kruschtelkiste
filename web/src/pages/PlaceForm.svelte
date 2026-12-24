@@ -1,4 +1,10 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
+  import { Textarea } from '$lib/components/ui/textarea'
+  import Printer from '@lucide/svelte/icons/printer'
+  import Head from '../parts/Head.svelte'
+  import Labelled from '../parts/Labelled.svelte'
   import { api, attempt, go, type LocationDetail } from '../lib.svelte'
   import PlaceSelect from '../parts/PlaceSelect.svelte'
 
@@ -39,15 +45,17 @@
   }
 </script>
 
-<h1>{id ? 'Ort bearbeiten' : 'Ort anlegen'}</h1>
+<Head title={id ? 'Ort bearbeiten' : 'Ort anlegen'} />
 {#if ready}
-  <form class="narrow" onsubmit={save}>
-    <label>Name <input bind:value={name} required maxlength="200" placeholder="z. B. Box 1" /></label>
-    <PlaceSelect bind:value={parent} label="Liegt in" empty="Ganz oben" without={id ?? null} />
-    <label>Notiz <textarea rows="3" bind:value={notes}></textarea></label>
-    <div class="bar">
-      <button class="main" disabled={busy}>Speichern</button>
-      {#if !id}<button value="print" disabled={busy}>Speichern und Etikett drucken</button>{/if}
+  <form class="grid max-w-2xl gap-6" onsubmit={save}>
+    <div class="panel grid gap-5 p-5">
+      <Labelled label="Name">{#snippet children(id)}<Input {id} bind:value={name} required maxlength={200} placeholder="z. B. Box 1" />{/snippet}</Labelled>
+      <PlaceSelect bind:value={parent} label="Liegt in" empty="Ganz oben" without={id ?? null} />
+      <Labelled label="Notiz">{#snippet children(id)}<Textarea {id} rows={3} bind:value={notes} />{/snippet}</Labelled>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <Button type="submit" size="lg" disabled={busy}>Speichern</Button>
+      {#if !id}<Button type="submit" size="lg" variant="secondary" value="print" disabled={busy}><Printer /> Speichern und Etikett drucken</Button>{/if}
     </div>
   </form>
 {/if}

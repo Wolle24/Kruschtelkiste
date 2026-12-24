@@ -14,6 +14,18 @@
 </script>
 
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
+  import { Input } from '$lib/components/ui/input'
+  import * as Select from '$lib/components/ui/native-select'
+  import ChevronDown from '@lucide/svelte/icons/chevron-down'
+  import Printer from '@lucide/svelte/icons/printer'
+  import Head from '../parts/Head.svelte'
+  import Labelled from '../parts/Labelled.svelte'
+  import Row from '../parts/Row.svelte'
+  import Rows from '../parts/Rows.svelte'
+  import Search from '../parts/Search.svelte'
+  import Toggle from '../parts/Toggle.svelte'
   import { api, app, attempt, tree, type ItemWithPlaces } from '../lib.svelte'
 
   type Format = { id: string; name: string; sheet: number }
@@ -80,119 +92,105 @@
 </script>
 
 {#snippet row(code: string, name: string, stock = 0)}
-  <li>
-    <label class="check text"><input type="checkbox" checked={code in copies} onchange={(e) => pick(code, e.currentTarget.checked)} /> {name}</label>
+  <Row>
+    <Checkbox id="l{code}" class="size-5" checked={code in copies} onCheckedChange={(on) => pick(code, on)} />
+    <label for="l{code}" class="min-w-0 flex-1 py-1.5 text-sm wrap-anywhere">{name}</label>
     {#if code in copies}
       {#if stock > 1 && stock <= 480 && copies[code] !== stock}
-        <button aria-label="{name}: ein Etikett für jedes der {stock} vorhandenen" onclick={() => (copies[code] = stock)}>alle {stock}</button>
+        <Button variant="secondary" size="sm" aria-label="{name}: ein Etikett für jedes der {stock} vorhandenen" onclick={() => (copies[code] = stock)}>alle {stock}</Button>
       {/if}
-      <input class="count" type="number" min="1" max="480" aria-label="Anzahl Etiketten für {name}" bind:value={copies[code]} />
+      <Input class="w-20 text-right" type="number" min="1" max="480" aria-label="Anzahl Etiketten für {name}" bind:value={copies[code]} />
     {/if}
-  </li>
+  </Row>
 {/snippet}
 
-<h1>Etiketten</h1>
+<Head title="Etiketten" />
 {#if address !== null}
-  <div class="cols">
-    <div>
-      <h2>Was soll ein Etikett bekommen?</h2>
-      <input type="search" aria-label="Auswahl filtern" placeholder="Filtern" bind:value={filter} />
-      <div class="bar">
-        <span>{Object.keys(copies).length} ausgewählt</span>
-        {#if Object.keys(copies).length}<button class="right" onclick={() => (copies = {})}>Auswahl aufheben</button>{/if}
+  <div class="grid items-start gap-8 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+    <div class="min-w-0">
+      <h2 class="section-title">Was soll ein Etikett bekommen?</h2>
+      <Search bind:value={filter} label="Auswahl filtern" placeholder="Filtern" />
+      <div class="my-3 flex min-h-8 items-center justify-between px-1">
+        <span class="quiet">{Object.keys(copies).length} ausgewählt</span>
+        {#if Object.keys(copies).length}<Button variant="ghost" size="sm" onclick={() => (copies = {})}>Auswahl aufheben</Button>{/if}
       </div>
+      <!-- Limited height keeps the print settings within reach below long lists. -->
       {#if places.length}
-        <h3>Orte</h3>
-        <ul class="list pick">
-          {#each places as p (p.place.id)}
-            {@render row(p.place.code, p.path)}
-          {/each}
-        </ul>
+        <h3 class="quiet mb-2 px-1 font-medium">Orte</h3>
+        <Rows class="mb-5 max-h-96 overflow-y-auto">{#each places as p (p.place.id)}{@render row(p.place.code, p.path)}{/each}</Rows>
       {/if}
       {#if goods.length}
-        <h3>Artikel</h3>
-        <ul class="list pick">
-          {#each goods as i (i.id)}
-            {@render row(i.code, i.name, i.counting === 'exact' && Number.isInteger(i.total) ? i.total : 0)}
-          {/each}
-        </ul>
+        <h3 class="quiet mb-2 px-1 font-medium">Artikel</h3>
+        <Rows class="max-h-96 overflow-y-auto">
+          {#each goods as i (i.id)}{@render row(i.code, i.name, i.counting === 'exact' && Number.isInteger(i.total) ? i.total : 0)}{/each}
+        </Rows>
       {/if}
     </div>
 
-    <aside>
-      <h2>Drucken</h2>
-      {#if editing}
-        <form onsubmit={saveAddress}>
-          <label>Adresse in den QR-Codes
-            <input bind:value={text} type="url" required placeholder="https://lager.example.de" /></label>
-          <p class="small quiet">Trage hier die Adresse ein, unter der du die Kruschtelkiste auch unterwegs öffnest. Sie steht fest in jedem Etikett. Änderst du sie später, führen alte Etiketten weiter zur alten Adresse.</p>
-          <div class="bar">
-            <button class="main">Adresse speichern</button>
-            {#if address}<button type="button" onclick={() => { text = address!; editing = false }}>Abbrechen</button>{/if}
-          </div>
-        </form>
-      {:else}
-        <p class="small">QR-Codes führen zu <strong class="address">{address}</strong></p>
-        <button onclick={() => (editing = true)}>Adresse ändern</button>
-      {/if}
-
-      <label>Etiketten
-        <select bind:value={saved.format}>{#each formats as f}<option value={f.id}>{f.name}</option>{/each}</select>
-      </label>
-
-      {#if format?.sheet}
-        <fieldset>
-          <legend>Erstes freies Etikett auf dem Bogen</legend>
-          <div class="sheet">
-            {#each { length: format.sheet } as _, n}
-              <button type="button" aria-label="Etikett {n + 1}" aria-pressed={n === skip}
-                class={{ used: n < skip, print: n >= skip && n < skip + codes.length }} onclick={() => (skip = n)}>{n + 1}</button>
-            {/each}
-          </div>
-        </fieldset>
-        <label class="check"><input type="checkbox" bind:checked={frame} /> Rahmen mitdrucken, zum Testen auf normalem Papier</label>
-      {/if}
-      <details open={shift(saved.dx) !== 0 || shift(saved.dy) !== 0}>
-        <summary>Der Druck sitzt nicht genau</summary>
-        <div class="shift">
-          <label>Nach rechts (mm) <input bind:value={saved.dx} /></label>
-          <label>Nach unten (mm) <input bind:value={saved.dy} /></label>
-        </div>
-        <p class="small quiet">Mit Minus verschiebst du nach links oder oben.</p>
-        {#if badShift}<p class="small bad">Bitte Zahlen zwischen −10 und 10 eingeben.</p>{/if}
-      </details>
-
-      {#if badCopies}<p class="bad">Bitte bei jeder Auswahl eine Anzahl ab 1 eintragen.</p>{/if}
-      {#if tooMany}<p class="bad">Bitte höchstens 480 Etiketten auf einmal drucken.</p>{/if}
-      <div class="bar">
-        {#if codes.length && !tooMany && !badShift && !editing}
-          <a class="button main" href={url} target="_blank">PDF öffnen</a>
-          <span class="small quiet">{codes.length} {codes.length === 1 ? 'Etikett' : 'Etiketten'}{#if sheets}, {sheets} {sheets === 1 ? 'Bogen' : 'Bögen'}{/if}</span>
+    <aside class="min-w-0">
+      <h2 class="section-title">Drucken</h2>
+      <div class="panel grid gap-5 p-5">
+        {#if editing}
+          <form onsubmit={saveAddress} class="grid gap-4">
+            <Labelled label="Adresse in den QR-Codes"
+              hint="Trage hier die Adresse ein, unter der du die Kruschtelkiste auch unterwegs öffnest. Sie steht fest in jedem Etikett. Änderst du sie später, führen alte Etiketten weiter zur alten Adresse.">
+              {#snippet children(id)}<Input {id} bind:value={text} type="url" required placeholder="https://lager.example.de" />{/snippet}
+            </Labelled>
+            <div class="flex flex-wrap gap-2">
+              <Button type="submit">Adresse speichern</Button>
+              {#if address}<Button variant="secondary" onclick={() => { text = address!; editing = false }}>Abbrechen</Button>{/if}
+            </div>
+          </form>
         {:else}
-          <button class="main" disabled>PDF öffnen</button>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0"><div class="quiet">QR-Codes führen zu</div><div class="text-sm font-medium wrap-anywhere">{address}</div></div>
+            <Button variant="secondary" size="sm" onclick={() => (editing = true)}>Adresse ändern</Button>
+          </div>
         {/if}
+
+        <Labelled label="Etiketten">
+          {#snippet children(id)}
+            <Select.Root {id} class="w-full" bind:value={saved.format}>{#each formats as f}<Select.Option value={f.id}>{f.name}</Select.Option>{/each}</Select.Root>
+          {/snippet}
+        </Labelled>
+
+        {#if format?.sheet}
+          <fieldset>
+            <legend class="mb-3 text-sm font-medium">Erstes freies Etikett auf dem Bogen</legend>
+            <div class="grid max-w-64 grid-cols-3 gap-1 rounded-xl bg-muted p-2.5">
+              {#each { length: format.sheet } as _, n}
+                <button type="button" aria-label="Etikett {n + 1}" aria-pressed={n === skip} onclick={() => (skip = n)}
+                  class={['h-8 rounded-md text-xs tabular-nums outline-offset-1 aria-pressed:outline-2 aria-pressed:outline-foreground',
+                    n < skip ? 'text-muted-foreground opacity-50' : n < skip + codes.length ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground']}>{n + 1}</button>
+              {/each}
+            </div>
+          </fieldset>
+          <Toggle bind:checked={frame} label="Rahmen mitdrucken" hint="Zum Testen auf normalem Papier" />
+        {/if}
+        <details class="group" open={shift(saved.dx) !== 0 || shift(saved.dy) !== 0}>
+          <summary class="flex list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            Der Druck sitzt nicht genau <ChevronDown class="size-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div class="mt-4 grid grid-cols-2 gap-4">
+            <Labelled label="Nach rechts (mm)">{#snippet children(id)}<Input {id} bind:value={saved.dx} />{/snippet}</Labelled>
+            <Labelled label="Nach unten (mm)">{#snippet children(id)}<Input {id} bind:value={saved.dy} />{/snippet}</Labelled>
+          </div>
+          <p class="quiet mt-3">Mit Minus verschiebst du nach links oder oben.</p>
+          {#if badShift}<p class="mt-2 text-sm text-destructive">Bitte Zahlen zwischen −10 und 10 eingeben.</p>{/if}
+        </details>
+
+        {#if badCopies}<p class="text-sm text-destructive">Bitte bei jeder Auswahl eine Anzahl ab 1 eintragen.</p>{/if}
+        {#if tooMany}<p class="text-sm text-destructive">Bitte höchstens 480 Etiketten auf einmal drucken.</p>{/if}
+        <div class="flex flex-wrap items-center gap-3">
+          {#if codes.length && !tooMany && !badShift && !editing}
+            <Button size="lg" href={url} target="_blank"><Printer /> PDF öffnen</Button>
+            <span class="quiet">{codes.length} {codes.length === 1 ? 'Etikett' : 'Etiketten'}{#if sheets}, {sheets} {sheets === 1 ? 'Bogen' : 'Bögen'}{/if}</span>
+          {:else}
+            <Button size="lg" disabled><Printer /> PDF öffnen</Button>
+          {/if}
+        </div>
+        <p class="quiet">Drucke in Originalgröße, also mit 100 % und ohne „An Seite anpassen“. Auf iPhone und iPad findest du „Drucken“ im Teilen-Menü.</p>
       </div>
-      <p class="small quiet">Drucke in Originalgröße, also mit 100 % und ohne „An Seite anpassen“. Auf iPhone und iPad findest du „Drucken“ im Teilen-Menü.</p>
     </aside>
   </div>
 {/if}
-
-<style>
-  h3 { font-size: 1rem; margin: 1.25rem 0 .25rem; }
-  label.check { margin: 0; font-weight: 400; }
-  label.check input { flex: none; }
-  /* Keeps the print settings within reach below long lists. */
-  .pick { max-height: 24rem; overflow-y: auto; }
-  .count { width: 4.75rem; margin: 0; text-align: right; }
-  .address { overflow-wrap: anywhere; }
-  .bad { color: var(--bad); }
-  fieldset { border: 0; padding: 0; margin: 1rem 0; }
-  legend { padding: 0; font-weight: 600; margin-bottom: .4rem; }
-  .sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; max-width: 16rem; padding: .6rem; background: var(--card); border: 1px solid var(--line); }
-  .sheet button { min-height: 2rem; padding: 0; border-radius: .2rem; font-size: .8rem; color: var(--quiet); }
-  .sheet .used { opacity: .35; }
-  .sheet .print { background: var(--main); border-color: var(--main); color: var(--on-main); }
-  .sheet [aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 1px; }
-  .shift { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-  summary { cursor: pointer; padding: .75rem 0; font-weight: 600; }
-</style>

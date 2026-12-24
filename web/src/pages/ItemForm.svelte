@@ -1,5 +1,15 @@
 <script lang="ts">
-  import { api, attempt, go, levels, parseQty, pathText, say, showQty, shrink, type ItemDetail, type ItemWithPlaces } from '../lib.svelte'
+  import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
+  import { Textarea } from '$lib/components/ui/textarea'
+  import Printer from '@lucide/svelte/icons/printer'
+  import Head from '../parts/Head.svelte'
+  import Labelled from '../parts/Labelled.svelte'
+  import LevelSelect from '../parts/LevelSelect.svelte'
+  import Row from '../parts/Row.svelte'
+  import Rows from '../parts/Rows.svelte'
+  import Toggle from '../parts/Toggle.svelte'
+  import { api, ask, attempt, go, parseQty, pathText, say, showQty, shrink, type ItemDetail, type ItemWithPlaces } from '../lib.svelte'
   import PhotoPick from '../parts/PhotoPick.svelte'
   import PlaceSelect from '../parts/PlaceSelect.svelte'
 
@@ -8,7 +18,8 @@
   let notes = $state('')
   let tags = $state('')
   let unit = $state('Stück')
-  let counting = $state<'exact' | 'rough'>('exact')
+  let rough = $state(false)
+  const counting = $derived(rough ? 'rough' : 'exact')
   let before = $state<'exact' | 'rough'>('exact')
   let reorder = $state(false)
   let min = $state('1')
@@ -33,7 +44,8 @@
       notes = i.notes
       tags = i.tags.join(', ')
       unit = i.unit
-      counting = before = i.counting
+      before = i.counting
+      rough = i.counting === 'rough'
       reorder = i.min_qty !== null
       min = showQty(i.min_qty ?? 1)
       ready = true
@@ -79,7 +91,7 @@
     const minQty = parseQty(min)
     if (reorder && counting === 'exact' && minQty === null) return say('Der Mindestbestand ist keine Zahl.', true)
     if (!id && place && amountIn() === null) return say('Die Menge ist keine Zahl.', true)
-    if (id && counting !== before && !confirm('Die Zählweise zu ändern setzt die Mengen zurück. Fortfahren?')) return
+    if (id && counting !== before && !(await ask({ title: 'Zählweise ändern?', text: 'Das setzt die Mengen zurück.', action: 'Ändern' }))) return
     busy = true
     await attempt(async () => {
       const body = {
@@ -104,57 +116,70 @@
   }
 </script>
 
-<h1>{id ? 'Artikel bearbeiten' : place ? 'Etwas hineinlegen' : 'Artikel anlegen'}</h1>
+<Head title={id ? 'Artikel bearbeiten' : place ? 'Etwas hineinlegen' : 'Artikel anlegen'} />
 {#if ready}
-  <form class="narrow" onsubmit={save}>
-    <label>Name <input bind:value={name} required maxlength="200" placeholder="z. B. Bremsbeläge" autocomplete="off" /></label>
-    {#if similar.length}
-      <p class="small quiet">Gibt es schon. Meinst du einen davon?</p>
-      <ul class="list">
-        {#each similar as s (s.id)}
-          <li>
-            <a class="text" href="/artikel/{s.id}"><strong>{s.name}</strong>
-              <span class="small quiet">{s.places[0] ? pathText(s.places[0].path) : 'Liegt gerade nirgends'}</span></a>
-            {#if place}<button type="button" disabled={busy} onclick={() => putInto(s)}>Einlagern</button>{/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-
-    {#if !id}
-      <PlaceSelect bind:value={place} label="Ort" empty="Noch keiner" />
-      {#if place && counting === 'exact'}
-        <label>Menge <input bind:value={qty} inputmode="decimal" required /></label>
-      {:else if place}
-        <label>Füllstand
-          <select bind:value={level}>{#each levels as l, n}{#if n}<option value={n}>{l}</option>{/if}{/each}</select>
-        </label>
+  <form class="grid max-w-2xl gap-6" onsubmit={save}>
+    <div class="panel grid gap-5 p-5">
+      <Labelled label="Name">
+        {#snippet children(id)}<Input {id} bind:value={name} required maxlength={200} placeholder="z. B. Bremsbeläge" autocomplete="off" />{/snippet}
+      </Labelled>
+      {#if similar.length}
+        <div>
+          <p class="quiet mb-2">Gibt es schon. Meinst du einen davon?</p>
+          <Rows>
+            {#each similar as s (s.id)}
+              <Row>
+                <div class="min-w-0 flex-1">
+                  <a class="font-medium wrap-anywhere hover:underline" href="/artikel/{s.id}">{s.name}</a>
+                  <div class="quiet">{s.places[0] ? pathText(s.places[0].path) : 'Liegt gerade nirgends'}</div>
+                </div>
+                {#if place}<Button variant="secondary" size="sm" disabled={busy} onclick={() => putInto(s)}>Einlagern</Button>{/if}
+              </Row>
+            {/each}
+          </Rows>
+        </div>
       {/if}
-      <strong>Foto</strong>
-      {#if preview}<img class="photo" src={preview} alt="Gewähltes Foto" />{/if}
-      <div class="bar">
-        <PhotoPick picked={(file) => (photo = file)} {busy} />
-        {#if photo}<button type="button" onclick={() => (photo = null)}>Entfernen</button>{/if}
-      </div>
-    {/if}
+      {#if !id}
+        <PlaceSelect bind:value={place} label="Ort" empty="Noch keiner" />
+        {#if place && !rough}
+          <Labelled label="Menge">{#snippet children(id)}<Input {id} bind:value={qty} inputmode="decimal" required />{/snippet}</Labelled>
+        {:else if place}
+          <LevelSelect bind:value={level} />
+        {/if}
+        <div>
+          <div class="mb-3 text-sm font-medium">Foto</div>
+          {#if preview}<img class="mb-3 max-h-72 w-full rounded-2xl object-cover" src={preview} alt="Gewähltes Foto" />{/if}
+          <div class="flex flex-wrap gap-2">
+            <PhotoPick picked={(file) => (photo = file)} {busy} />
+            {#if photo}<Button variant="ghost" size="sm" onclick={() => (photo = null)}>Entfernen</Button>{/if}
+          </div>
+        </div>
+      {/if}
+    </div>
 
-    <label class="check"><input type="checkbox" bind:checked={reorder} /> Erinnern, wenn es knapp wird</label>
-    {#if reorder && counting === 'exact'}
-      <label>Nachbestellen ab <input bind:value={min} inputmode="decimal" required />
-        <span class="hint small quiet">Kommt auf die Liste, sobald insgesamt nur noch so viel da ist.</span></label>
-    {/if}
-    <label class="check"><input type="checkbox" checked={counting === 'rough'} onchange={(e) => (counting = e.currentTarget.checked ? 'rough' : 'exact')} />
-      Nur grob zählen: voll, wenig, leer</label>
-    {#if counting === 'exact'}
-      <label>Einheit <input bind:value={unit} list="units" /></label>
-      <datalist id="units"><option>Stück</option><option>Paar</option><option>m</option><option>Packung</option><option>ml</option></datalist>
-    {/if}
-    <label>Schlagwörter <input bind:value={tags} placeholder="Bike, Elektronik" autocapitalize="none" />
-      <span class="hint small quiet">Mit Komma trennen</span></label>
-    <label>Notiz <textarea rows="3" bind:value={notes}></textarea></label>
-    <div class="bar">
-      <button class="main" disabled={busy}>Speichern</button>
-      {#if !id}<button value="print" disabled={busy}>Speichern und Etikett drucken</button>{/if}
+    <div class="panel grid gap-5 p-5">
+      <Toggle bind:checked={reorder} label="Erinnern, wenn es knapp wird" />
+      {#if reorder && !rough}
+        <Labelled label="Nachbestellen ab" hint="Kommt auf die Liste, sobald insgesamt nur noch so viel da ist.">
+          {#snippet children(id)}<Input {id} bind:value={min} inputmode="decimal" required />{/snippet}
+        </Labelled>
+      {/if}
+      <Toggle bind:checked={rough} label="Nur grob zählen" hint="Voll, wenig oder leer statt einer Zahl" />
+      {#if !rough}
+        <Labelled label="Einheit">{#snippet children(id)}<Input {id} bind:value={unit} list="units" />{/snippet}</Labelled>
+        <datalist id="units"><option>Stück</option><option>Paar</option><option>m</option><option>Packung</option><option>ml</option></datalist>
+      {/if}
+    </div>
+
+    <div class="panel grid gap-5 p-5">
+      <Labelled label="Schlagwörter" hint="Mit Komma trennen">
+        {#snippet children(id)}<Input {id} bind:value={tags} placeholder="Bike, Elektronik" autocapitalize="none" />{/snippet}
+      </Labelled>
+      <Labelled label="Notiz">{#snippet children(id)}<Textarea {id} rows={3} bind:value={notes} />{/snippet}</Labelled>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <Button type="submit" size="lg" disabled={busy}>Speichern</Button>
+      {#if !id}<Button type="submit" size="lg" variant="secondary" value="print" disabled={busy}><Printer /> Speichern und Etikett drucken</Button>{/if}
     </div>
   </form>
 {/if}

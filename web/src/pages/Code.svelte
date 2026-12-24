@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
+  import QrCode from '@lucide/svelte/icons/qr-code'
+  import Nothing from '../parts/Nothing.svelte'
   import { api, go } from '../lib.svelte'
 
   let { code }: { code: string } = $props()
@@ -13,7 +16,5 @@
 </script>
 
 {#if problem}
-  <h1>Code <span class="code">{code}</span></h1>
-  <p>{problem}</p>
-  <a href="/">Zur Suche</a>
+  <Nothing icon={QrCode} title="Code {code}" text={problem}><Button href="/">Zur Startseite</Button></Nothing>
 {/if}

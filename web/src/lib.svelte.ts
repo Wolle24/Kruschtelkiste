@@ -1,3 +1,5 @@
+import { toast } from 'svelte-sonner'
+
 export type Ref = { id: number; name: string }
 export type Location = {
   id: number; parent_id: number | null; name: string; notes: string; code: string; photo: string; items: number
@@ -24,8 +26,7 @@ export const app = $state({
   // All places, shared by the tree, the search and the forms; null until loaded.
   places: null as Location[] | null,
   setup: false,
-  message: '',
-  problem: false,
+  question: null as Question | null,
 })
 
 export function go(path: string, replace = false) {
@@ -34,13 +35,13 @@ export function go(path: string, replace = false) {
   scrollTo(0, 0)
 }
 
-let timer: ReturnType<typeof setTimeout>
-export function say(message: string, problem = false) {
-  app.message = message
-  app.problem = problem
-  clearTimeout(timer)
-  timer = setTimeout(() => (app.message = ''), problem ? 6000 : 2500)
-}
+export const say = (message: string, problem = false) =>
+  void (problem ? toast.error(message, { duration: 6000 }) : toast.success(message, { duration: 2500 }))
+
+/** Asks before something that cannot be taken back. */
+export type Question = { title: string; text?: string; action: string; danger?: boolean; answer: (yes: boolean) => void }
+export const ask = (question: Omit<Question, 'answer'>) =>
+  new Promise<boolean>((answer) => (app.question = { ...question, answer }))
 
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response

@@ -1,13 +1,30 @@
 <script lang="ts">
-  import { amount, api, attempt, change, go, kinds, loadPlaces, parseQty, pathText, say, when, type ItemDetail, type Movement, type Place } from '../lib.svelte'
+  import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
+  import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left'
+  import ChevronDown from '@lucide/svelte/icons/chevron-down'
+  import PackageOpen from '@lucide/svelte/icons/package-open'
+  import Plus from '@lucide/svelte/icons/plus'
+  import Printer from '@lucide/svelte/icons/printer'
+  import Undo2 from '@lucide/svelte/icons/undo-2'
+  import Head from '../parts/Head.svelte'
+  import Labelled from '../parts/Labelled.svelte'
+  import LevelSelect from '../parts/LevelSelect.svelte'
+  import Low from '../parts/Low.svelte'
+  import More from '../parts/More.svelte'
+  import Nothing from '../parts/Nothing.svelte'
+  import Row from '../parts/Row.svelte'
+  import Rows from '../parts/Rows.svelte'
+  import Sheet from '../parts/Sheet.svelte'
+  import { amount, api, ask, attempt, change, go, kinds, loadPlaces, parseQty, pathText, say, when, type ItemDetail, type Movement, type Place } from '../lib.svelte'
   import Photo from '../parts/Photo.svelte'
   import PlaceSelect from '../parts/PlaceSelect.svelte'
-  import Thumb from '../parts/Thumb.svelte'
   import Stepper from '../parts/Stepper.svelte'
 
   let { id }: { id: number } = $props()
   let item = $state<ItemDetail | null>(null)
-  let open = $state<'' | 'add' | 'move'>('')
+  let open = $state(false)
+  let what = $state<'add' | 'move'>('add')
   let from = $state<Place | null>(null)
   let to = $state<number | null>(null)
   let qty = $state('1')
@@ -20,25 +37,25 @@
   }
   $effect(() => { attempt(load) })
 
-  function show(what: 'add' | 'move', place: Place | null = null) {
-    open = what
+  function show(which: 'add' | 'move', place: Place | null = null) {
+    what = which
+    open = true
     from = place
     to = null
     qty = '1'
   }
 
-  async function submit(e: Event) {
-    e.preventDefault()
+  async function submit() {
     const rough = item!.counting === 'rough'
     const count = rough ? level : parseQty(qty)
     if (!to || count === null) return say('Bitte Ort und Menge angeben.', true)
     const body = rough ? { location_id: to, qty: count } : { location_id: to, delta: count }
     const ok = await attempt(async () => {
-      if (open === 'move') await api('POST', `/items/${id}/move`, { from: from!.location_id, to, qty: count })
+      if (what === 'move') await api('POST', `/items/${id}/move`, { from: from!.location_id, to, qty: count })
       else await api('POST', `/items/${id}/stock`, body)
       await load()
-    }, open === 'move' ? 'Umgelagert' : 'Eingelagert')
-    if (ok) open = ''
+    }, what === 'move' ? 'Umgelagert' : 'Eingelagert')
+    if (ok) open = false
   }
 
   const undo = (m: Movement) =>
@@ -47,8 +64,8 @@
       await load()
     }, 'Rückgängig gemacht')
 
-  const remove = () =>
-    confirm(`„${item!.name}“ mit allen Mengen und dem Verlauf löschen?`) &&
+  const remove = async () =>
+    (await ask({ title: `„${item!.name}“ löschen?`, text: 'Alle Mengen und der Verlauf gehen dabei verloren.', action: 'Löschen', danger: true })) &&
     attempt(async () => {
       await api('DELETE', `/items/${id}`)
       go('/', true)
@@ -56,88 +73,83 @@
 </script>
 
 {#if item}
-  <div class="head"><span><Thumb photo={item.photo} /></span><h1>{item.name}</h1></div>
-  {#if item.tags.length}<p class="small quiet">{item.tags.join(' · ')}</p>{/if}
-  <div class="cols">
-  <div class="first">
-  <p>
-    Insgesamt <strong>{amount(item, item.total)}</strong>
-    {#if item.low}<span class="badge">nachbestellen</span>{/if}
-    {#if item.min_qty !== null}<span class="small quiet">· Nachbestellen ab {amount(item, item.min_qty)}</span>{/if}
-  </p>
+  <Head title={item.name}>
+    <Button onclick={() => show('add')}><Plus /> Einlagern</Button>
+    <More edit="/artikel/{id}/bearbeiten" {remove} />
+  </Head>
 
-  <h2>Hier liegt es</h2>
-  {#if item.places.length}
-    <ul class="list">
-      {#each item.places as p (p.location_id)}
-        <li class="place">
-          <a class="text" href="/orte/{p.location_id}">{pathText(p.path)}</a>
-          <Stepper {item} place={p.location_id} qty={p.qty} changed={load} />
-          <button onclick={() => show('move', p)}>Umlagern</button>
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <p class="quiet">Gerade nirgends.</p>
-  {/if}
-
-  {#if open}
-    <form onsubmit={submit}>
-      {#if open === 'move'}<p>Aus {pathText(from!.path)}</p>{/if}
-      <PlaceSelect bind:value={to} label={open === 'move' ? 'Neuer Ort' : 'Ort'} />
-      {#if item.counting === 'exact'}
-        <label>Menge <input bind:value={qty} inputmode="decimal" required /></label>
-      {:else if open === 'add'}
-        <label>Füllstand <select bind:value={level}><option value={2}>voll</option><option value={1}>wenig</option></select></label>
-      {/if}
-      <div class="bar">
-        <button class="main">{open === 'move' ? 'Umlagern' : 'Einlagern'}</button>
-        <button type="button" onclick={() => (open = '')}>Abbrechen</button>
+  <div class="grid items-start gap-8 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+    <div class="min-w-0">
+      <div class="panel flex flex-wrap items-end justify-between gap-3 p-5">
+        <div>
+          <div class="quiet">Insgesamt</div>
+          <div class="text-3xl font-semibold tabular-nums">{amount(item, item.total)}</div>
+        </div>
+        <div class="grid justify-items-end gap-1.5">
+          {#if item.low}<Low />{/if}
+          {#if item.min_qty !== null}<span class="quiet">Nachbestellen ab {amount(item, item.min_qty)}</span>{/if}
+        </div>
       </div>
-    </form>
-  {:else}
-    <div class="bar"><button onclick={() => show('add')}>An einem Ort einlagern</button></div>
-  {/if}
 
-  {#if item.movements.length}
-    <details open={wide}>
-      <summary>Verlauf</summary>
-      <ul class="list">
-        {#each item.movements as m, n (m.id)}
-          <li>
-            <span class={['text', { undone: m.undone }]}>
-              {kinds[m.kind]} · {change(item, m)}
-              <span class="small quiet when">{when(m)} · {m.user} · {m.location?.name ?? 'gelöschter Ort'}</span>
-            </span>
-            {#if n < 5 && !m.undone && m.location && m.kind !== 'undo' && m.kind !== 'move'}
-              <button onclick={() => undo(m)}>Rückgängig</button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </details>
-  {/if}
+      <h2 class="section-title mt-8">Hier liegt es</h2>
+      {#if item.places.length}
+        <Rows>
+          {#each item.places as p (p.location_id)}
+            <Row class="flex-col items-stretch! @2xl:flex-row @2xl:items-center!">
+              <a class="min-w-0 flex-1 font-medium wrap-anywhere hover:underline" href="/orte/{p.location_id}">{pathText(p.path)}</a>
+              <div class="flex flex-wrap items-center gap-2">
+                <Stepper {item} place={p.location_id} qty={p.qty} changed={load} />
+                <Button variant="ghost" size="sm" onclick={() => show('move', p)}><ArrowRightLeft /> Umlagern</Button>
+              </div>
+            </Row>
+          {/each}
+        </Rows>
+      {:else}
+        <Nothing icon={PackageOpen} title="Gerade nirgends" />
+      {/if}
 
+      {#if item.movements.length}
+        <details open={wide} class="group mt-8">
+          <summary class="mb-2.5 flex list-none items-center gap-1 px-1 font-semibold [&::-webkit-details-marker]:hidden">
+            Verlauf <ChevronDown class="size-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <Rows>
+            {#each item.movements as m, n (m.id)}
+              <Row>
+                <div class="min-w-0 flex-1">
+                  <div class={['text-sm font-medium', m.undone && 'line-through']}>{kinds[m.kind]} · {change(item, m)}</div>
+                  <div class="quiet">{when(m)} · {m.user} · {m.location?.name ?? 'gelöschter Ort'}</div>
+                </div>
+                {#if n < 5 && !m.undone && m.location && m.kind !== 'undo' && m.kind !== 'move'}
+                  <Button variant="ghost" size="sm" onclick={() => undo(m)}><Undo2 /> Rückgängig</Button>
+                {/if}
+              </Row>
+            {/each}
+          </Rows>
+        </details>
+      {/if}
+    </div>
+
+    <aside class="panel grid min-w-0 gap-4 p-4">
+      <div><Photo url="/items/{id}/photo" photo={item.photo} name={item.name} changed={load} /></div>
+      {#if item.tags.length}
+        <div class="flex flex-wrap gap-1.5">{#each item.tags as t}<span class="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">{t}</span>{/each}</div>
+      {/if}
+      {#if item.notes}<p class="text-sm whitespace-pre-wrap wrap-anywhere">{item.notes}</p>{/if}
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+        <span class="quiet">Kurzcode <span class="code font-mono tracking-widest text-foreground">{item.code}</span></span>
+        <Button variant="secondary" size="sm" href="/etiketten?codes={item.code}"><Printer /> Etikett drucken</Button>
+      </div>
+    </aside>
   </div>
-  <aside>
-  <Photo url="/items/{id}/photo" photo={item.photo} name={item.name} changed={load} />
-  {#if item.notes}<p class="notes">{item.notes}</p>{/if}
-  <p>Kurzcode <span class="code">{item.code}</span> · <a href="/etiketten?codes={item.code}">Etikett drucken</a></p>
-  <div class="bar">
-    <a class="button" href="/artikel/{id}/bearbeiten">Bearbeiten</a>
-    <button class="bad" onclick={remove}>Löschen</button>
-  </div>
-  </aside>
-  </div>
+
+  <Sheet bind:open title={what === 'move' ? 'Umlagern' : 'Einlagern'} text={what === 'move' && from ? `Aus ${pathText(from.path)}` : ''}
+    action={what === 'move' ? 'Umlagern' : 'Einlagern'} {submit}>
+    <PlaceSelect bind:value={to} label={what === 'move' ? 'Neuer Ort' : 'Ort'} />
+    {#if item.counting === 'exact'}
+      <Labelled label="Menge">{#snippet children(id)}<Input {id} bind:value={qty} inputmode="decimal" required />{/snippet}</Labelled>
+    {:else if what === 'add'}
+      <LevelSelect bind:value={level} />
+    {/if}
+  </Sheet>
 {/if}
-
-<style>
-  .head { display: flex; align-items: center; gap: .75rem; }
-  /* With two columns the full photo is in view anyway. */
-  @container (min-width: 46rem) { .head span { display: none; } }
-  .place { flex-wrap: wrap; }
-  .place .text { flex-basis: 7rem; }
-  .undone { text-decoration: line-through; }
-  .when { display: block; }
-  summary { cursor: pointer; padding: .75rem 0; font-weight: 600; }
-</style>

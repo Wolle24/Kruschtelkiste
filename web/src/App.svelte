@@ -1,7 +1,16 @@
 <script lang="ts">
+  import { Button, buttonVariants } from '$lib/components/ui/button'
+  import * as Alert from '$lib/components/ui/alert-dialog'
+  import { Toaster } from '$lib/components/ui/sonner'
+  import Archive from '@lucide/svelte/icons/archive'
+  import House from '@lucide/svelte/icons/house'
+  import Package from '@lucide/svelte/icons/package'
+  import Settings2 from '@lucide/svelte/icons/settings'
+  import ShoppingCart from '@lucide/svelte/icons/shopping-cart'
   import { api, app, attempt, go, loadPlaces, say } from './lib.svelte'
   import Dashboard from './pages/Dashboard.svelte'
   import Items from './pages/Items.svelte'
+  import Head from './parts/Head.svelte'
   import PlaceTree from './parts/PlaceTree.svelte'
   import Code from './pages/Code.svelte'
   import Inventory from './pages/Inventory.svelte'
@@ -16,14 +25,17 @@
   import Settings from './pages/Settings.svelte'
 
   let ready = $state(false)
+  let failed = $state(false)
 
   async function start() {
+    failed = false
     try {
       const s = await api<{ setup: boolean; user: typeof app.user }>('GET', '/status')
       app.setup = s.setup
       app.user = s.user
       ready = true
     } catch (e) {
+      failed = true
       say((e as Error).message, true)
     }
   }
@@ -44,88 +56,85 @@
   const parts = $derived(app.path.split('/').filter(Boolean))
   const id = $derived(Number(parts[1]))
   const tabs = [
-    { path: '/', text: 'Start', on: undefined },
-    { path: '/orte', text: 'Orte', on: 'orte' },
-    { path: '/artikel', text: 'Artikel', on: 'artikel' },
-    { path: '/nachbestellen', text: 'Bestellen', on: 'nachbestellen' },
-    { path: '/einstellungen', text: 'Mehr', on: 'einstellungen' },
+    { path: '/', text: 'Start', icon: House, on: undefined },
+    { path: '/orte', text: 'Orte', icon: Archive, on: 'orte' },
+    { path: '/artikel', text: 'Artikel', icon: Package, on: 'artikel' },
+    { path: '/nachbestellen', text: 'Bestellen', icon: ShoppingCart, on: 'nachbestellen' },
+    { path: '/einstellungen', text: 'Mehr', icon: Settings2, on: 'einstellungen' },
   ]
+
+  // Keeps the last question while the dialog fades out.
+  let asked = $state(app.question)
+  $effect(() => { if (app.question) asked = app.question })
+
+  function answer(yes: boolean) {
+    app.question?.answer(yes)
+    app.question = null
+  }
 </script>
 
 <svelte:window onpopstate={() => (app.path = location.pathname)} />
 <svelte:document onclick={click} />
 
-<div class={{ shell: ready && app.user }}>
-<main>
-  {#if !ready}
-    {#if app.problem}<button onclick={start}>Noch einmal versuchen</button>{/if}
-  {:else if !app.user}
-    <Login />
-  {:else}
-    {#key app.path}
-      {#if !parts.length}<Dashboard />
-      {:else if parts[0] === 'o' && parts[1]}<Code code={parts[1]} />
-      {:else if parts[0] === 'orte' && !parts[1]}<Places />
-      {:else if app.path === '/orte/neu'}<PlaceForm />
-      {:else if parts[0] === 'orte' && parts[2] === 'bearbeiten'}<PlaceForm {id} />
-      {:else if parts[0] === 'orte' && parts[2] === 'inventar'}<Inventory {id} />
-      {:else if parts[0] === 'orte'}<Place {id} />
-      {:else if parts[0] === 'artikel' && !parts[1]}<Items />
-      {:else if app.path === '/artikel/neu'}<ItemForm />
-      {:else if parts[0] === 'artikel' && parts[2] === 'bearbeiten'}<ItemForm {id} />
-      {:else if parts[0] === 'artikel' && parts[1]}<Item {id} />
-      {:else if parts[0] === 'nachbestellen'}<Reorder />
-      {:else if parts[0] === 'etiketten'}<Labels />
-      {:else if parts[0] === 'einstellungen'}<Settings />
-      {:else}<h1>Diese Seite gibt es nicht</h1><a href="/">Zur Suche</a>
-      {/if}
-    {/key}
-  {/if}
-</main>
-
 {#if ready && app.user}
-  <div class="side">
-  <a class="brand" href="/"><img src="/icon.svg" alt="" /> Kruschtelkiste</a>
-  <nav aria-label="Hauptmenü">
-    {#each tabs as t}
-      <a href={t.path} aria-current={t.on === parts[0] ? 'page' : undefined}>{t.text}</a>
-    {/each}
-  </nav>
-  <div class="tree">
-    <h2>Orte</h2>
-    <PlaceTree current={parts[0] === 'orte' ? id : 0} />
-  </div>
-  </div>
-{/if}
-</div>
-<div aria-live="polite">
-  {#if app.message}<div class={['message', { problem: app.problem }]}>{app.message}</div>{/if}
-</div>
+  <div class="md:grid md:grid-cols-[13rem_minmax(0,1fr)] lg:grid-cols-[18rem_minmax(0,1fr)]">
+    <!-- A floating bar on the phone, a side bar from the tablet up. -->
+    <div class="side md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-r md:bg-card md:p-4">
+      <a class="mb-5 hidden items-center gap-2.5 px-2 pt-1 font-semibold md:flex" href="/"><img src="/icon.svg" alt="" class="size-8" /> Kruschtelkiste</a>
+      <nav aria-label="Hauptmenü"
+        class="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto flex max-w-lg justify-between rounded-full bg-popover/75 p-1.5 shadow-lg ring-1 ring-foreground/10 backdrop-blur-xl backdrop-saturate-150 md:static md:flex-col md:gap-1 md:rounded-none md:bg-transparent md:p-0 md:shadow-none md:ring-0 md:backdrop-blur-none">
+        {#each tabs as t}
+          <a href={t.path} aria-current={t.on === parts[0] ? 'page' : undefined}
+            class="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full px-1 py-1.5 text-[0.7rem] font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current]:bg-accent aria-[current]:text-primary md:flex-none md:flex-row md:gap-3 md:rounded-2xl md:px-3 md:py-2.5 md:text-sm md:hover:bg-muted md:aria-[current]:bg-accent">
+            <t.icon class="size-5" /> {t.text}
+          </a>
+        {/each}
+      </nav>
+      <div class="tree mt-6 hidden border-t pt-5 lg:block">
+        <h2 class="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">Orte</h2>
+        <PlaceTree current={parts[0] === 'orte' ? id : 0} />
+      </div>
+    </div>
 
-<style>
-  .brand, .tree { display: none; }
-  nav {
-    position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--card);
-    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
-  }
-  nav a { flex: 1; max-width: 11rem; padding: 1rem .25rem; text-align: center; text-decoration: none; color: var(--quiet); border-top: 3px solid transparent; }
-  @media (min-width: 48rem) {
-    .shell { display: grid; grid-template-columns: 11rem minmax(0, 1fr); }
-    .shell main { grid-area: 1 / 2; width: 100%; }
-    .side {
-      grid-area: 1 / 1; position: sticky; top: 0; height: 100dvh; overflow-y: auto; padding: 1.25rem .75rem;
-      background: var(--card); border-right: 1px solid var(--line);
-    }
-    .brand { display: flex; align-items: center; gap: .5rem; padding: 0 .25rem; margin-bottom: 1.25rem; color: inherit; font-weight: 700; text-decoration: none; }
-    .brand img { width: 1.8rem; }
-    nav { position: static; flex-direction: column; background: none; border: 0; padding: 0; }
-    nav a { flex: none; max-width: none; padding: .65rem .75rem; text-align: left; border: 0; border-radius: .6rem; }
-    nav a[aria-current] { background: var(--bg); }
-  }
-  @media (min-width: 64rem) {
-    .shell { grid-template-columns: 17rem minmax(0, 1fr); }
-    .tree { display: block; margin-top: 1.5rem; padding-top: .25rem; border-top: 1px solid var(--line); }
-    .tree h2 { margin: 1rem .75rem .25rem; color: var(--quiet); font-size: .875rem; }
-  }
-  nav a[aria-current] { color: var(--main); font-weight: 700; border-color: var(--main); }
-</style>
+    <!-- Columns depend on the room next to the side bar, not on the size of the screen. -->
+    <main class="@container mx-auto w-full max-w-6xl px-4 pt-6 pb-32 md:px-8 md:py-10">
+      {#key app.path}
+        {#if !parts.length}<Dashboard />
+        {:else if parts[0] === 'o' && parts[1]}<Code code={parts[1]} />
+        {:else if parts[0] === 'orte' && !parts[1]}<Places />
+        {:else if app.path === '/orte/neu'}<PlaceForm />
+        {:else if parts[0] === 'orte' && parts[2] === 'bearbeiten'}<PlaceForm {id} />
+        {:else if parts[0] === 'orte' && parts[2] === 'inventar'}<Inventory {id} />
+        {:else if parts[0] === 'orte'}<Place {id} />
+        {:else if parts[0] === 'artikel' && !parts[1]}<Items />
+        {:else if app.path === '/artikel/neu'}<ItemForm />
+        {:else if parts[0] === 'artikel' && parts[2] === 'bearbeiten'}<ItemForm {id} />
+        {:else if parts[0] === 'artikel' && parts[1]}<Item {id} />
+        {:else if parts[0] === 'nachbestellen'}<Reorder />
+        {:else if parts[0] === 'etiketten'}<Labels />
+        {:else if parts[0] === 'einstellungen'}<Settings />
+        {:else}<Head title="Diese Seite gibt es nicht" /><Button href="/">Zur Startseite</Button>
+        {/if}
+  {/key}
+    </main>
+  </div>
+{:else}
+  <main class="grid min-h-dvh place-items-center p-4">
+    {#if ready}<Login />{:else if failed}<Button onclick={start}>Noch einmal versuchen</Button>{/if}
+  </main>
+{/if}
+
+<Alert.Root bind:open={() => app.question !== null, (open) => { if (!open) answer(false) }}>
+  <Alert.Content>
+    <Alert.Header>
+      <Alert.Title>{asked?.title}</Alert.Title>
+      {#if asked?.text}<Alert.Description>{asked.text}</Alert.Description>{/if}
+    </Alert.Header>
+    <Alert.Footer>
+      <Alert.Cancel>Abbrechen</Alert.Cancel>
+      <Alert.Action class={buttonVariants({ variant: asked?.danger ? 'destructive' : 'default' })} onclick={() => answer(true)}>{asked?.action}</Alert.Action>
+    </Alert.Footer>
+  </Alert.Content>
+</Alert.Root>
+<!-- On the phone above the floating bar. -->
+<Toaster position="bottom-center" mobileOffset={{ bottom: '6.5rem' }} />
