@@ -7,6 +7,7 @@ struct SearchView: View {
     @State private var tags: [Tag] = []
     @State private var chosen: [String] = []
     @State private var adding = false
+    @State private var tagging = false
 
     private var places: [TreeRow] {
         let words = query.lowercased().split(separator: " ")
@@ -88,7 +89,12 @@ struct SearchView: View {
             .scrollDismissesKeyboard(.immediately)
             .searchable(text: $query, prompt: "Name, Schlagwort oder Kurzcode")
             .navigationTitle("Suche")
-            .toolbar { Button("Artikel anlegen", systemImage: "plus") { adding = true } }
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if items?.isEmpty == false { Button("Schlagwörter ändern", systemImage: "tag") { tagging = true } }
+                    Button("Artikel anlegen", systemImage: "plus") { adding = true }
+                }
+            }
         }
         .task(id: Search(query: query, tags: chosen, revision: session.revision)) {
             // Waits for a pause in typing; a new letter cancels this task.
@@ -100,6 +106,7 @@ struct SearchView: View {
             if let found: [Tag] = try? await session.get("/tags", query: ["tags": filter]) { tags = found }
         }
         .sheet(isPresented: $adding) { ItemForm(place: nil) }
+        .sheet(isPresented: $tagging) { TagsForm(items: items?.map(\.item) ?? [], all: false) }
     }
 }
 

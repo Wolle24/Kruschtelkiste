@@ -25,6 +25,16 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(Format.amount(1, of: try item("rough")), "wenig")
     }
 
+    func testTagsAreOffered() {
+        let all = ["Bike", "Drohne", "E-Bike"]
+        XCTAssertEqual(Format.offers(all, for: ""), all)
+        XCTAssertEqual(Format.offers(all, for: "bi"), ["Bike", "E-Bike"])
+        XCTAssertEqual(Format.offers(all, for: "bike, "), ["Drohne", "E-Bike"])
+        XCTAssertEqual(Format.taking("Bike", into: "bi"), "Bike, ")
+        XCTAssertEqual(Format.taking("E-Bike", into: "Drohne, bi"), "Drohne, E-Bike, ")
+        XCTAssertEqual(Format.tags(" Bike, ,Drohne, "), ["Bike", "Drohne"])
+    }
+
     func testAddresses() {
         XCTAssertEqual(Server.address("lager.example.de/")?.absoluteString, "https://lager.example.de")
         XCTAssertEqual(Server.address("http://192.168.1.5:8090")?.absoluteString, "http://192.168.1.5:8090")
@@ -38,6 +48,7 @@ final class ModelTests: XCTestCase {
         let all = [place(1, nil), place(2, 1), place(3, 2), place(4, nil)]
         XCTAssertEqual(TreeRow.rows(all).map(\.path), ["P1", "P1 → P2", "P1 → P2 → P3", "P4"])
         XCTAssertEqual(TreeRow.rows(all, without: 2).map(\.id), [1, 4])
+        XCTAssertEqual(TreeRow.rows(all, inside: 2).map(\.path), ["P1 → P2", "P1 → P2 → P3"])
         XCTAssertEqual(TreeRow.rows(all, open: []).map(\.id), [1, 4])
         XCTAssertEqual(TreeRow.rows(all, open: [1]).map(\.id), [1, 2, 4])
         XCTAssertEqual(TreeRow.rows(all).map(\.hasChildren), [true, true, false, false])

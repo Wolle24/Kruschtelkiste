@@ -4,6 +4,7 @@ struct PlacesView: View {
     @Environment(Session.self) private var session
     @State private var adding = false
     @State private var settings = false
+    @State private var labels = false
     /// The places that are folded open, remembered on this device.
     @AppStorage("offeneOrte") private var stored = ""
 
@@ -67,11 +68,15 @@ struct PlacesView: View {
             .navigationTitle("Orte")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Einstellungen", systemImage: "gearshape") { settings = true } }
-                ToolbarItem(placement: .primaryAction) { Button("Ort anlegen", systemImage: "plus") { adding = true } }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("Etiketten drucken", systemImage: "printer") { labels = true }
+                    Button("Ort anlegen", systemImage: "plus") { adding = true }
+                }
             }
         }
         .sheet(isPresented: $adding) { PlaceForm(parent: nil) }
         .sheet(isPresented: $settings) { SettingsView() }
+        .sheet(isPresented: $labels) { LabelPicker() }
     }
 }
 
@@ -82,7 +87,7 @@ struct PlaceView: View {
     let id: Int
 
     private enum Sheet: Identifiable {
-        case item, place, inventory, edit(Place)
+        case item, place, inventory, labels, tags([Item]), edit(Place)
         var id: String { String(describing: self) }
     }
     @State private var sheet: Sheet?
@@ -95,6 +100,8 @@ struct PlaceView: View {
                 case .item: ItemForm(place: id)
                 case .place: PlaceForm(parent: id)
                 case .inventory: InventoryView(id: id)
+                case .labels: LabelPicker(place: id)
+                case .tags(let items): TagsForm(items: items, all: true)
                 case .edit(let place): PlaceForm(place: place)
                 }
             }
@@ -166,6 +173,10 @@ struct PlaceView: View {
                 ActionsMenu(name: detail.place.name, code: detail.place.code, photo: detail.place.photo, url: "/locations/\(id)",
                             edit: { sheet = .edit(detail.place) }, leave: { if let closeColumn { closeColumn() } else { dismiss() } }) {
                     Button("Inventar", systemImage: "checklist") { sheet = .inventory }
+                    if !detail.contents.isEmpty {
+                        Button("Schlagwörter ändern", systemImage: "tag") { sheet = .tags(detail.contents.map(\.item)) }
+                    }
+                    Button("Etiketten für den Inhalt", systemImage: "printer.dotmatrix") { sheet = .labels }
                 }
             }
         }

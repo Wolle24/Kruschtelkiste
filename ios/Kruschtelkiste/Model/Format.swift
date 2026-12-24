@@ -27,6 +27,27 @@ enum Format {
         qty.formatted(.number.precision(.fractionLength(0...3)).grouping(.never).locale(german))
     }
 
+    static func tags(_ text: String) -> [String] {
+        text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// The existing tags that fit what is being typed after the last comma.
+    static func offers(_ all: [String], for text: String) -> [String] {
+        let parts = text.split(separator: ",", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        let typing = parts.last ?? ""
+        let used = Set(parts.dropLast())
+        return Array(all.filter { name in
+            let name = name.lowercased()
+            return (typing.isEmpty || name.contains(typing)) && name != typing && !used.contains(name)
+        }.prefix(12))
+    }
+
+    /// Replaces what is being typed with a whole tag.
+    static func taking(_ name: String, into text: String) -> String {
+        let done = text.lastIndex(of: ",").map { tags(String(text[..<$0])) } ?? []
+        return (done + [name]).joined(separator: ", ") + ", "
+    }
+
     static func path(_ path: [Ref]) -> String {
         path.map(\.name).joined(separator: " → ")
     }
@@ -81,5 +102,12 @@ struct TreeRow: Identifiable, Hashable {
         }
         walk(nil, 0, "")
         return out
+    }
+
+    /// Lists a place and everything in it, with full paths.
+    static func rows(_ places: [Place], inside id: Int) -> [TreeRow] {
+        let all = rows(places)
+        guard let start = all.firstIndex(where: { $0.id == id }) else { return [] }
+        return [all[start]] + all[(start + 1)...].prefix { $0.depth > all[start].depth }
     }
 }
