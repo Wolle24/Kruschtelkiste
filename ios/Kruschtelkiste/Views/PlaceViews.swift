@@ -144,6 +144,8 @@ struct PlaceView: View {
             }
         }
         .readableWidth()
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .overlay {
             if detail.contents.isEmpty && detail.children.isEmpty && detail.place.photo.isEmpty {
                 ContentUnavailableView {

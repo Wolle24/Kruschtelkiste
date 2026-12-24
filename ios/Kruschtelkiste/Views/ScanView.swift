@@ -44,6 +44,7 @@ struct ScanView: View {
                     Color.clear
                 }
             }
+            .pageBackground()
             .navigationTitle("Scannen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Kurzcode eingeben", systemImage: "keyboard") { typing = true } }

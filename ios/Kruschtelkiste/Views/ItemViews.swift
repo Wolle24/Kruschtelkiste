@@ -97,6 +97,8 @@ struct ItemView: View {
             }
         }
         .readableWidth()
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .navigationTitle(item.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

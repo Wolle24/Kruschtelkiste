@@ -6,7 +6,10 @@ final class PadTests: AppTest {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
     }
 
-    override func tearDown() { XCUIDevice.shared.orientation = .portrait }
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+        XCUIDevice.shared.appearance = .light
+    }
 
     func testColumns() {
         signIn()
@@ -53,5 +56,20 @@ final class PadTests: AppTest {
         app.buttons["Bestellen"].firstMatch.tap()
         see(app.staticTexts["Alles da"])
         shot("6 Bestellen quer")
+
+        app.buttons["Scannen"].firstMatch.tap()
+        see(app.buttons["Kurzcode eingeben"].firstMatch)
+        shot("7 Scannen quer")
+        app.buttons["Kurzcode eingeben"].firstMatch.tap()
+        type(ProcessInfo.processInfo.environment["BOX_CODE"] ?? "", into: app.textFields["Kurzcode"])
+        app.buttons["Öffnen"].tap()
+        see(app.steppers["Menge von Bremsbeläge"])
+        sleep(1)
+        shot("8 Gescannt quer")
+        XCUIDevice.shared.appearance = .dark
+        app.buttons["Suchen"].firstMatch.tap()
+        see(app.staticTexts["Hier liegt es"])
+        sleep(1)
+        shot("9 Dunkel quer")
     }
 }

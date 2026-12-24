@@ -35,13 +35,15 @@ struct Columns<Sidebar: View>: View {
                         if let step = path.first {
                             RoutePage(route: step.route).id(step).environment(\.closeColumn) { path = [] }
                         } else {
-                            ContentUnavailableView(empty, systemImage: symbol)
+                            ContentUnavailableView(empty, systemImage: symbol).pageBackground()
                         }
                     }
                     .routes()
                 }
             }
             .navigationSplitViewStyle(.balanced)
+            // Reaches behind the status bar, which the columns leave free.
+            .pageBackground()
         } else {
             NavigationStack(path: $path) { sidebar(nil).routes() }
         }
@@ -69,6 +71,12 @@ extension View {
     @ViewBuilder
     func columnStyle(_ selection: Binding<Step?>?) -> some View {
         if selection == nil { listStyle(.insetGrouped) } else { listStyle(.sidebar) }
+    }
+
+    /// The gray behind grouped lists, up to every edge of the screen.
+    func pageBackground() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
     }
 
     /// Keeps the rows of a list from getting too wide on large screens.
