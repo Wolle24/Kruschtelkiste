@@ -50,10 +50,6 @@ final class FlowTests: XCTestCase {
 
         see(app.staticTexts["Hobbyraum"])
         shot("1 Orte")
-        app.tabBars.buttons["Suchen"].tap()
-        see(app.staticTexts["Bremsbeläge"])
-        shot("2 Suche")
-
         app.tabBars.buttons["Scannen"].tap()
         // The simulator has no camera, so the code is typed in.
         see(app.buttons["Kurzcode eingeben"].firstMatch).tap()
@@ -109,6 +105,10 @@ final class FlowTests: XCTestCase {
         see(app.buttons["Drucken"])
         app.buttons["Fertig"].tap()
         see(app.staticTexts["Keller"])
+        // Last, because the search field takes the place of the other tabs.
+        app.tabBars.buttons["Suchen"].tap()
+        see(app.staticTexts["Bremsbeläge"])
+        shot("2 Suche")
 
         // The session survives a restart.
         app.terminate()
