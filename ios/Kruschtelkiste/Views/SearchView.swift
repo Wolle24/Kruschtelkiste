@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SearchView: View {
     @Environment(Session.self) private var session
-    @State private var path: [Route] = []
     @State private var query = ""
     @State private var items: [FoundItem]?
     @State private var adding = false
@@ -18,7 +17,7 @@ struct SearchView: View {
     private struct Search: Equatable { let query: String; let revision: Int }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack {
             List {
                 if !places.isEmpty {
                     Section("Orte") {
