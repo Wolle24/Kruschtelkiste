@@ -17,7 +17,9 @@ Du brauchst einen Mac mit Xcode 26 oder neuer. Ein kostenloser Apple-Account gen
 
 Mit einem kostenlosen Account läuft die App sieben Tage. Danach genügt ein weiterer Klick auf ▶, deine Anmeldung und alle Daten bleiben erhalten. Mit der Mitgliedschaft im Apple Developer Program (99 USD im Jahr) hält eine Installation ein Jahr.
 
-Team und Bundle-ID lassen sich statt in Xcode auch in `ios/Config/Local.xcconfig` festlegen. Die Datei bleibt außerhalb von Git:
+Damit dein Team auch nach einem Pull erhalten bleibt, doppelklicke nach dem ersten Start im Finder auf `ios/Team-merken.command`. Das Skript trägt dein Team in `ios/Config/Local.xcconfig` ein. Verwirf danach in Xcode die Änderung an der Projektdatei („Integrate → Discard All Changes“).
+
+Dort kannst du auch eine eigene Bundle-ID festlegen. Die Datei bleibt außerhalb von Git:
 
 ```
 DEVELOPMENT_TEAM = ABCDE12345
