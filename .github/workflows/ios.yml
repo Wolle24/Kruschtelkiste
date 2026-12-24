@@ -41,6 +41,9 @@ jobs:
           xcodebuild build-for-testing -project Kruschtelkiste.xcodeproj -scheme Kruschtelkiste \
             -destination "id=$DEVICE" -derivedDataPath build | grep -E "error:|warning: [^n]|BUILD" | sort -u
           wait $SERVER
+          # iPhone shows the light look, iPad the dark one.
+          xcrun simctl bootstatus "$DEVICE"
+          if [ "$KIND" != iPhone ]; then xcrun simctl ui "$DEVICE" appearance dark; fi
           echo "TEST_RUNNER_BOX_CODE=$(cat /tmp/code)" >> "$GITHUB_ENV"
       - name: Test in the simulator
         working-directory: ios
