@@ -38,6 +38,9 @@ final class ModelTests: XCTestCase {
         let all = [place(1, nil), place(2, 1), place(3, 2), place(4, nil)]
         XCTAssertEqual(TreeRow.rows(all).map(\.path), ["P1", "P1 → P2", "P1 → P2 → P3", "P4"])
         XCTAssertEqual(TreeRow.rows(all, without: 2).map(\.id), [1, 4])
+        XCTAssertEqual(TreeRow.rows(all, open: []).map(\.id), [1, 4])
+        XCTAssertEqual(TreeRow.rows(all, open: [1]).map(\.id), [1, 2, 4])
+        XCTAssertEqual(TreeRow.rows(all).map(\.hasChildren), [true, true, false, false])
     }
 
     func testNestedAnswers() throws {

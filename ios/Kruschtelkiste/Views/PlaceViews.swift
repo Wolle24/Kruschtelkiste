@@ -4,21 +4,51 @@ struct PlacesView: View {
     @Environment(Session.self) private var session
     @State private var adding = false
     @State private var settings = false
+    /// The places that are folded open, remembered on this device.
+    @AppStorage("offeneOrte") private var stored = ""
+
+    private var open: Set<Int> { Set(stored.split(separator: ",").compactMap { Int($0) }) }
+
+    private func toggle(_ id: Int) {
+        withAnimation { stored = open.symmetricDifference([id]).sorted().map(String.init).joined(separator: ",") }
+    }
+
+    /// The arrow in front of a place with more places in it.
+    @ViewBuilder private func arrow(_ row: TreeRow) -> some View {
+        let isOpen = open.contains(row.id)
+        if row.hasChildren {
+            Button { toggle(row.id) } label: {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.bold())
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .frame(width: 28, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Orte in \(row.place.name)")
+            .accessibilityValue(isOpen ? "aufgeklappt" : "eingeklappt")
+        } else if session.places.contains(where: { $0.parentId != nil }) {
+            Color.clear.frame(width: 28, height: 1)
+        }
+    }
 
     var body: some View {
         NavigationStack {
-            List(TreeRow.rows(session.places)) { row in
-                NavigationLink(value: Route.place(row.id)) {
-                    HStack(spacing: 12) {
-                        Thumb(name: row.place.photo, symbol: row.depth == 0 ? "house" : "archivebox")
-                        Text(row.place.name).font(row.depth == 0 ? .headline : .body)
-                        Spacer()
-                        if row.place.items > 0 {
-                            Text("\(row.place.items)").foregroundStyle(.secondary).accessibilityLabel("\(row.place.items) Artikel")
+            List(TreeRow.rows(session.places, open: open)) { row in
+                HStack(spacing: 4) {
+                    arrow(row)
+                    NavigationLink(value: Route.place(row.id)) {
+                        HStack(spacing: 12) {
+                            Thumb(name: row.place.photo, symbol: row.depth == 0 ? "house" : "archivebox")
+                            Text(row.place.name).font(row.depth == 0 ? .headline : .body)
+                            Spacer()
+                            if row.place.items > 0 {
+                                Text("\(row.place.items)").foregroundStyle(.secondary).accessibilityLabel("\(row.place.items) Artikel")
+                            }
                         }
                     }
-                    .padding(.leading, CGFloat(min(row.depth, 5)) * 20)
                 }
+                .padding(.leading, CGFloat(min(row.depth, 5)) * 20)
             }
             .overlay {
                 if session.places.isEmpty {

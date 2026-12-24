@@ -49,6 +49,10 @@ final class FlowTests: XCTestCase {
         }
 
         see(app.staticTexts["Hobbyraum"])
+        XCTAssertFalse(app.staticTexts["Box 1"].exists)
+        see(app.buttons["Orte in Hobbyraum"]).tap()
+        see(app.staticTexts["Box 1"])
+        sleep(1)
         shot("1 Orte")
         app.tabBars.buttons["Scannen"].tap()
         // The simulator has no camera, so the code is typed in.
@@ -139,5 +143,7 @@ final class FlowTests: XCTestCase {
         app.terminate()
         app.launch()
         see(app.staticTexts["Keller"])
+        // So does what was folded open.
+        see(app.staticTexts["Box 1"])
     }
 }

@@ -152,11 +152,11 @@ private struct AmountField: View {
     private var qty: Double { Format.parse(text) ?? 0 }
 
     var body: some View {
-        LabeledContent(title) {
-            HStack(spacing: 12) {
-                TextField(title, text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
-                Stepper(title, onIncrement: { step(1) }, onDecrement: qty > 0 ? { step(-1) } : nil).labelsHidden()
-            }
+        // Not LabeledContent: it would have the name read out twice for each control.
+        HStack(spacing: 12) {
+            Text(title).accessibilityHidden(true)
+            TextField(title, text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
+            Stepper(title, onIncrement: { step(1) }, onDecrement: qty > 0 ? { step(-1) } : nil).labelsHidden()
         }
         .sensoryFeedback(.selection, trigger: qty)
     }

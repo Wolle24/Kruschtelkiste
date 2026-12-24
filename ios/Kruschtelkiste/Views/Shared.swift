@@ -298,6 +298,8 @@ struct FormSheet<Fields: View>: View {
                     .disabled(busy || !canSave)
             }
         }
+        // The number pad has no key to close it.
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

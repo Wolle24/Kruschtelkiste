@@ -64,17 +64,19 @@ struct TreeRow: Identifiable, Hashable {
     let place: Place
     let depth: Int
     let path: String
+    let hasChildren: Bool
     var id: Int { place.id }
 
     /// Lists all places in tree order. With `without`, that place and everything in it is left out.
-    static func rows(_ places: [Place], without: Int? = nil) -> [TreeRow] {
+    /// With `open`, only what is in these places is listed below them.
+    static func rows(_ places: [Place], without: Int? = nil, open: Set<Int>? = nil) -> [TreeRow] {
         let children = Dictionary(grouping: places, by: \.parentId)
         var out: [TreeRow] = []
         func walk(_ parent: Int?, _ depth: Int, _ prefix: String) {
             for place in children[parent] ?? [] where place.id != without {
                 let path = prefix + place.name
-                out.append(TreeRow(place: place, depth: depth, path: path))
-                walk(place.id, depth + 1, path + " → ")
+                out.append(TreeRow(place: place, depth: depth, path: path, hasChildren: children[place.id] != nil))
+                if open?.contains(place.id) ?? true { walk(place.id, depth + 1, path + " → ") }
             }
         }
         walk(nil, 0, "")
