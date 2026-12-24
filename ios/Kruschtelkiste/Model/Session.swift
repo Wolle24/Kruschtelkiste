@@ -143,8 +143,8 @@ final class Session {
         revision += 1
     }
 
-    func labelPDF(code: String, copies: Int, format: String, skip: Int) async throws -> Data {
-        let codes = Array(repeating: code, count: copies).joined(separator: ",")
+    func labelPDF(codes: [String], copies: Int, format: String, skip: Int) async throws -> Data {
+        let codes = codes.flatMap { Array(repeating: $0, count: copies) }.joined(separator: ",")
         return try await request("GET", "/labels.pdf", query: ["codes": codes, "format": format, "skip": String(skip)])
     }
 }

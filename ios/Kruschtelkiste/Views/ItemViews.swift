@@ -268,7 +268,7 @@ struct ItemForm: View {
                 }
             }
             Section {
-                TextField("Schlagwörter, mit Komma getrennt", text: $tags).textInputAutocapitalization(.never)
+                TagField(title: "Schlagwörter, mit Komma getrennt", text: $tags)
                 TextField("Notiz", text: $input.notes, axis: .vertical).lineLimit(2...6)
             }
         }
@@ -285,7 +285,7 @@ struct ItemForm: View {
 
     private func save() async throws -> String? {
         var input = input
-        input.tags = tags.split(separator: ",").map(String.init)
+        input.tags = Format.tags(tags)
         if remind {
             guard let value = input.counting == .rough ? 1 : Format.parse(min) else { throw Failure(text: "Der Mindestbestand ist keine Zahl.") }
             input.minQty = value

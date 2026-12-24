@@ -1,11 +1,13 @@
 import PDFKit
 import SwiftUI
 
-/// Prints labels for one place or item over AirPrint. Shown in a sheet.
+/// Prints labels for places and items over AirPrint. Shown in a sheet.
 struct LabelView: View {
     @Environment(Session.self) private var session
-    let code: String
+    let codes: [String]
     let name: String
+    /// Closes the sheet when this page was opened from another one inside it.
+    var close: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     @AppStorage("labelFormat") private var format = ""
@@ -13,13 +15,27 @@ struct LabelView: View {
     @State private var first = 1
     @State private var pdf: Data?
 
+    init(code: String, name: String) {
+        codes = [code]
+        self.name = name
+    }
+
+    init(codes: [String], close: @escaping () -> Void) {
+        self.codes = codes
+        self.close = close
+        name = codes.count == 1 ? "1 Etikett" : "\(codes.count) Etiketten"
+    }
+
+    /// The server prints at most 480 labels at once.
+    static let most = 480
+
     private struct Request: Equatable { let format: String; let copies: Int; let first: Int }
 
     var body: some View {
         Loaded { try await session.get("/labels") as LabelSettings } page: { page($0) }
             .navigationTitle("Etikett")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Fertig") { dismiss() } }
+            .toolbar { Button("Fertig") { if let close { close() } else { dismiss() } } }
     }
 
     @ViewBuilder
@@ -40,7 +56,7 @@ struct LabelView: View {
                         ForEach(settings.formats) { Text($0.name).tag($0.id) }
                     }
                     .pickerStyle(.navigationLink)
-                    Stepper("Anzahl: \(copies)", value: $copies, in: 1...100)
+                    Stepper(codes.count == 1 ? "Anzahl: \(copies)" : "Von jedem: \(copies)", value: $copies, in: 1...max(1, min(100, Self.most / codes.count)))
                     if chosen.sheet > 0 {
                         Stepper("Erstes freies Etikett: \(first)", value: $first, in: 1...chosen.sheet)
                     }
@@ -56,7 +72,7 @@ struct LabelView: View {
                 if pdf != nil { try? await Task.sleep(for: .milliseconds(300)) }
                 guard !Task.isCancelled else { return }
                 await session.attempt {
-                    pdf = try await session.labelPDF(code: code, copies: copies, format: chosen.id, skip: chosen.sheet > 0 ? first - 1 : 0)
+                    pdf = try await session.labelPDF(codes: codes, copies: copies, format: chosen.id, skip: chosen.sheet > 0 ? first - 1 : 0)
                 }
             }
         }
