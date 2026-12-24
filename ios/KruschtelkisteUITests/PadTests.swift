@@ -59,6 +59,8 @@ final class PadTests: AppTest {
         shot("5 Suche quer")
         app.buttons["Bestellen"].firstMatch.tap()
         see(app.staticTexts["Alles da"])
+        // Below its symbol in the middle, not pushed up by a keyboard that is long gone.
+        XCTAssertGreaterThan(app.staticTexts["Wähle links einen Artikel"].frame.midY, app.frame.midY)
         shot("6 Bestellen quer")
 
         app.buttons["Scannen"].firstMatch.tap()

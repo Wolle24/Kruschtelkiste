@@ -84,6 +84,8 @@ struct SearchView: View {
                     }
                 }
             }
+            // The keyboard would cover the last rows.
+            .scrollDismissesKeyboard(.immediately)
             .searchable(text: $query, prompt: "Name, Schlagwort oder Kurzcode")
             .navigationTitle("Suche")
             .toolbar { Button("Artikel anlegen", systemImage: "plus") { adding = true } }

@@ -28,7 +28,7 @@ struct Columns<Sidebar: View>: View {
     var body: some View {
         if width == .regular {
             NavigationSplitView {
-                sidebar(selection).navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 420)
+                sidebar(selection).ignoresSafeArea(.keyboard).navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 420)
             } detail: {
                 NavigationStack(path: further) {
                     Group {
@@ -74,9 +74,12 @@ extension View {
     }
 
     /// The gray behind grouped lists, up to every edge of the screen.
+    /// These pages have no text fields of their own. iPadOS 27 can leave the space for a closed keyboard
+    /// in tabs that were not visible, so the keyboard is left out altogether.
     func pageBackground() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
+            .ignoresSafeArea(.keyboard)
+            .background { Color(.systemGroupedBackground).ignoresSafeArea() }
     }
 
     /// Keeps the rows of a list from getting too wide on large screens.
