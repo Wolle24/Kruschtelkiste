@@ -136,11 +136,33 @@ private struct StoreForm: View {
             if let from { LabeledContent("Aus", value: Format.path(from.path)) }
             PlacePicker(title: from == nil ? "Ort" : "Neuer Ort", selection: $place)
             if item.counting == .exact {
-                LabeledContent("Menge") { TextField("Menge", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                AmountField(title: "Menge", text: $text)
             } else if from == nil {
                 LevelPicker(level: $level)
             }
         }
+    }
+}
+
+/// A quantity to type in, with plus and minus for single steps.
+private struct AmountField: View {
+    let title: String
+    @Binding var text: String
+
+    private var qty: Double { Format.parse(text) ?? 0 }
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: 12) {
+                TextField(title, text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
+                Stepper(title, onIncrement: { step(1) }, onDecrement: qty > 0 ? { step(-1) } : nil).labelsHidden()
+            }
+        }
+        .sensoryFeedback(.selection, trigger: qty)
+    }
+
+    private func step(_ change: Double) {
+        text = Format.editable(max(0, qty + change))
     }
 }
 
@@ -218,7 +240,7 @@ struct ItemForm: View {
                     PlacePicker(title: "Ort", empty: "Noch keiner", selection: $input.locationId)
                     if input.locationId != nil {
                         if input.counting == .exact {
-                            LabeledContent("Menge") { TextField("Menge", text: $qty).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                            AmountField(title: "Menge", text: $qty)
                         } else {
                             LevelPicker(level: $level)
                         }
@@ -228,7 +250,7 @@ struct ItemForm: View {
             Section {
                 Toggle("Erinnern, wenn es knapp wird", isOn: $remind)
                 if remind && input.counting == .exact {
-                    LabeledContent("Nachbestellen ab") { TextField("Menge", text: $min).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                    AmountField(title: "Nachbestellen ab", text: $min)
                 }
                 Toggle("Nur grob zählen", isOn: Binding { input.counting == .rough } set: { input.counting = $0 ? .rough : .exact })
                 if input.counting == .exact {

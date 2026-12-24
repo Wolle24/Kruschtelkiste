@@ -108,10 +108,32 @@ final class FlowTests: XCTestCase {
         see(app.buttons["Drucken"])
         app.buttons["Fertig"].tap()
         see(app.staticTexts["Keller"])
+        app.staticTexts["Keller"].firstMatch.tap()
+        see(app.navigationBars["Keller"])
+        see(app.buttons["Hinzufügen"]).tap()
+        see(app.buttons["Etwas hineinlegen"]).tap()
+        type("Schrauben", into: app.textFields["Name, z. B. Bremsbeläge"])
+        app.swipeUp()
+        see(app.switches["Erinnern, wenn es knapp wird"]).switches.firstMatch.tap()
+        see(app.steppers["Nachbestellen ab"]).buttons.element(boundBy: 1).tap()
+        for _ in 1...2 { see(app.steppers["Menge"]).buttons.element(boundBy: 1).tap() }
+        XCTAssertEqual(app.textFields["Menge"].value as? String, "3")
+        XCTAssertEqual(app.textFields["Nachbestellen ab"].value as? String, "2")
+        shot("B Anlegen")
+        app.buttons["Speichern"].tap()
+        see(app.buttons["3 Stück"])
         // Last, because the search field takes the place of the other tabs.
         app.tabBars.buttons["Suchen"].tap()
         see(app.staticTexts["Bremsbeläge"])
+        see(app.staticTexts["Mini-Drohne"])
         shot("2 Suche")
+        let bike = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bike'")).firstMatch
+        see(bike).tap()
+        XCTAssertTrue(app.staticTexts["Mini-Drohne"].waitForNonExistence(timeout: 10))
+        see(app.staticTexts["Bremsbeläge"])
+        shot("A Schlagwort")
+        bike.tap()
+        see(app.staticTexts["Mini-Drohne"])
 
         // The session survives a restart.
         app.terminate()

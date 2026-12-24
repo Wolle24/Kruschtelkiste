@@ -4,21 +4,51 @@ struct SearchView: View {
     @Environment(Session.self) private var session
     @State private var query = ""
     @State private var items: [FoundItem]?
+    @State private var tags: [Tag] = []
+    @State private var chosen: [String] = []
     @State private var adding = false
 
     private var places: [TreeRow] {
         let words = query.lowercased().split(separator: " ")
-        guard !words.isEmpty else { return [] }
+        // Places have no tags.
+        guard !words.isEmpty, chosen.isEmpty else { return [] }
         return TreeRow.rows(session.places).filter { row in
             words.allSatisfy { (row.place.name + " " + row.place.code).lowercased().contains($0) }
         }
     }
 
-    private struct Search: Equatable { let query: String; let revision: Int }
+    private struct Search: Equatable { let query: String; let tags: [String]; let revision: Int }
+
+    /// The chosen tags stay in front, so that they can always be switched off again.
+    private var chips: [String] {
+        chosen + tags.map(\.name).filter { name in !chosen.contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
+    }
+
+    private var tagBar: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(chips, id: \.self) { name in
+                    Toggle(name, isOn: Binding { chosen.contains(name) } set: { on in
+                        if on { chosen.append(name) } else { chosen.removeAll { $0 == name } }
+                    })
+                    .toggleStyle(.button)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+    }
 
     var body: some View {
         NavigationStack {
             List {
+                if !chips.isEmpty {
+                    Section { tagBar }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
                 if !places.isEmpty {
                     Section("Orte") {
                         ForEach(places) { row in
@@ -43,7 +73,9 @@ struct SearchView: View {
                 if items == nil {
                     ProgressView()
                 } else if items?.isEmpty == true && places.isEmpty {
-                    if query.isEmpty {
+                    if !chosen.isEmpty {
+                        ContentUnavailableView("Kein Artikel gefunden", systemImage: "tag")
+                    } else if query.isEmpty {
                         ContentUnavailableView("Noch ist alles leer", systemImage: "archivebox",
                                                description: Text("Lege zuerst unter „Orte“ einen Ort an."))
                     } else {
@@ -56,11 +88,14 @@ struct SearchView: View {
             .toolbar { Button("Artikel anlegen", systemImage: "plus") { adding = true } }
             .routes()
         }
-        .task(id: Search(query: query, revision: session.revision)) {
+        .task(id: Search(query: query, tags: chosen, revision: session.revision)) {
             // Waits for a pause in typing; a new letter cancels this task.
             if items != nil { try? await Task.sleep(for: .milliseconds(200)) }
             guard !Task.isCancelled else { return }
-            await session.attempt { items = try await session.get("/items", query: ["q": query]) }
+            let filter = chosen.joined(separator: ",")
+            await session.attempt { items = try await session.get("/items", query: ["q": query, "tags": filter]) }
+            // An older server does not know this address; then there is no filter.
+            if let found: [Tag] = try? await session.get("/tags", query: ["tags": filter]) { tags = found }
         }
         .sheet(isPresented: $adding) { ItemForm(place: nil) }
     }

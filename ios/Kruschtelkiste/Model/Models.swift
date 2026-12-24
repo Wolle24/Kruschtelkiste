@@ -160,3 +160,8 @@ struct Step: Hashable {
     let route: Route
     let page: UUID
 }
+
+struct Tag: Decodable {
+    let name: String
+    let count: Int
+}
