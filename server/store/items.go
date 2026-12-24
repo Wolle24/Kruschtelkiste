@@ -72,13 +72,39 @@ func scanItem(scan func(...any) error) (i Item, err error) {
 }
 
 // Items finds items whose text contains every word of the query.
-func (s *Store) Items(query string) ([]ItemWithPlaces, error) {
-	where, args := "1", []any{}
+func (s *Store) Items(query string, tags ...string) ([]ItemWithPlaces, error) {
+	where, args := withTags(tags)
 	for _, word := range strings.Fields(strings.ToLower(query)) {
 		where += " AND instr(i.search, ?) > 0"
 		args = append(args, word)
 	}
 	return s.itemsWhere(where, args...)
+}
+
+// withTags is the condition for items that have all of these tags.
+func withTags(tags []string) (where string, args []any) {
+	where = "1"
+	for _, tag := range tags {
+		where += " AND EXISTS (SELECT 1 FROM json_each(i.tags) WHERE value = ? COLLATE NOCASE)"
+		args = append(args, tag)
+	}
+	return
+}
+
+type Tag struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// Tags lists the tags of all items that have the chosen ones, the most used first.
+// So every tag offered leads to at least one item.
+func (s *Store) Tags(chosen ...string) ([]Tag, error) {
+	where, args := withTags(chosen)
+	return collect(s.db, func(scan func(...any) error) (t Tag, err error) {
+		err = scan(&t.Name, &t.Count)
+		return
+	}, `SELECT min(t.value), count(DISTINCT i.id) AS n FROM items i, json_each(i.tags) t WHERE `+where+`
+		GROUP BY t.value COLLATE NOCASE ORDER BY n DESC, t.value COLLATE NOCASE`, args...)
 }
 
 // Reorder lists items at or below their minimum.

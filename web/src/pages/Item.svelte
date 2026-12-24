@@ -1,14 +1,13 @@
 <script lang="ts">
   import { Button } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
   import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import PackageOpen from '@lucide/svelte/icons/package-open'
   import Plus from '@lucide/svelte/icons/plus'
   import Printer from '@lucide/svelte/icons/printer'
   import Undo2 from '@lucide/svelte/icons/undo-2'
+  import Amount from '../parts/Amount.svelte'
   import Head from '../parts/Head.svelte'
-  import Labelled from '../parts/Labelled.svelte'
   import LevelSelect from '../parts/LevelSelect.svelte'
   import Low from '../parts/Low.svelte'
   import More from '../parts/More.svelte'
@@ -133,7 +132,7 @@
     <aside class="panel grid min-w-0 gap-4 p-4">
       <div><Photo url="/items/{id}/photo" photo={item.photo} name={item.name} changed={load} /></div>
       {#if item.tags.length}
-        <div class="flex flex-wrap gap-1.5">{#each item.tags as t}<span class="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">{t}</span>{/each}</div>
+        <div class="flex flex-wrap gap-1.5">{#each item.tags as t}<a class="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium hover:underline" href="/artikel?tags={encodeURIComponent(t)}">{t}</a>{/each}</div>
       {/if}
       {#if item.notes}<p class="text-sm whitespace-pre-wrap wrap-anywhere">{item.notes}</p>{/if}
       <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
@@ -147,7 +146,7 @@
     action={what === 'move' ? 'Umlagern' : 'Einlagern'} {submit}>
     <PlaceSelect bind:value={to} label={what === 'move' ? 'Neuer Ort' : 'Ort'} />
     {#if item.counting === 'exact'}
-      <Labelled label="Menge">{#snippet children(id)}<Input {id} bind:value={qty} inputmode="decimal" required />{/snippet}</Labelled>
+      <Amount label="Menge" bind:value={qty} />
     {:else if what === 'add'}
       <LevelSelect bind:value={level} />
     {/if}

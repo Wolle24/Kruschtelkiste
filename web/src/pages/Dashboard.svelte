@@ -5,7 +5,7 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check'
   import History from '@lucide/svelte/icons/history'
   import Plus from '@lucide/svelte/icons/plus'
-  import { amount, api, app, attempt, change, kinds, when, type Dashboard } from '../lib.svelte'
+  import { amount, api, app, attempt, change, kinds, readFilter, when, type Dashboard } from '../lib.svelte'
   import PlaceTree from '../parts/PlaceTree.svelte'
   import Head from '../parts/Head.svelte'
   import Nothing from '../parts/Nothing.svelte'
@@ -13,25 +13,28 @@
   import Rows from '../parts/Rows.svelte'
   import Search from '../parts/Search.svelte'
   import SearchResults from '../parts/SearchResults.svelte'
+  import Tags from '../parts/Tags.svelte'
   import Thumb from '../parts/Thumb.svelte'
 
   const shown = 6
-  let query = $state(new URLSearchParams(location.search).get('q') ?? '')
+  let filter = $state(readFilter())
+  const filtering = $derived(filter.query.trim() !== '' || filter.tags.length > 0)
   let data = $state<Dashboard | null>(null)
   attempt(async () => (data = await api('GET', '/dashboard')))
 
   $effect(() => {
-    if (!query) history.replaceState(null, '', '/')
+    if (!filtering) history.replaceState(null, '', '/')
   })
 </script>
 
 <Head title="Was suchst du?">
   <Button href="/artikel/neu"><Plus /> Artikel anlegen</Button>
 </Head>
-<Search large bind:value={query} />
+<Search large bind:value={filter.query} />
+<Tags bind:chosen={filter.tags} />
 
-{#if query.trim()}
-  <SearchResults {query} />
+{#if filtering}
+  <SearchResults {...filter} />
 {:else if data && app.places}
   {#if !app.places.length}
     <div class="mt-6">

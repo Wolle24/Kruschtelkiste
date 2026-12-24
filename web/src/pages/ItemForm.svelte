@@ -3,6 +3,7 @@
   import { Input } from '$lib/components/ui/input'
   import { Textarea } from '$lib/components/ui/textarea'
   import Printer from '@lucide/svelte/icons/printer'
+  import Amount from '../parts/Amount.svelte'
   import Head from '../parts/Head.svelte'
   import Labelled from '../parts/Labelled.svelte'
   import LevelSelect from '../parts/LevelSelect.svelte'
@@ -142,7 +143,7 @@
       {#if !id}
         <PlaceSelect bind:value={place} label="Ort" empty="Noch keiner" />
         {#if place && !rough}
-          <Labelled label="Menge">{#snippet children(id)}<Input {id} bind:value={qty} inputmode="decimal" required />{/snippet}</Labelled>
+          <Amount label="Menge" bind:value={qty} />
         {:else if place}
           <LevelSelect bind:value={level} />
         {/if}
@@ -160,9 +161,7 @@
     <div class="panel grid gap-5 p-5">
       <Toggle bind:checked={reorder} label="Erinnern, wenn es knapp wird" />
       {#if reorder && !rough}
-        <Labelled label="Nachbestellen ab" hint="Kommt auf die Liste, sobald insgesamt nur noch so viel da ist.">
-          {#snippet children(id)}<Input {id} bind:value={min} inputmode="decimal" required />{/snippet}
-        </Labelled>
+        <Amount label="Nachbestellen ab" hint="Kommt auf die Liste, sobald insgesamt nur noch so viel da ist." bind:value={min} />
       {/if}
       <Toggle bind:checked={rough} label="Nur grob zählen" hint="Voll, wenig oder leer statt einer Zahl" />
       {#if !rough}

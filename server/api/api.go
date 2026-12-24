@@ -61,7 +61,8 @@ func New(s *store.Store, setupCode string) http.Handler {
 	auth("POST /api/locations/{id}/inventory", a.inventory)
 	auth("PUT /api/locations/{id}/photo", a.photo("locations"))
 
-	auth("GET /api/items", func(r *http.Request, _ store.User) (any, error) { return s.Items(r.URL.Query().Get("q")) })
+	auth("GET /api/items", func(r *http.Request, _ store.User) (any, error) { return s.Items(r.URL.Query().Get("q"), tags(r)...) })
+	auth("GET /api/tags", func(r *http.Request, _ store.User) (any, error) { return s.Tags(tags(r)...) })
 	auth("POST /api/items", a.createItem)
 	auth("GET /api/items/{id}", func(r *http.Request, _ store.User) (any, error) {
 		id, err := pathID(r)
@@ -513,4 +514,9 @@ func (l *limiter) reset(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.seen, key)
+}
+
+// tags reads the tags to filter by, separated by commas as in the forms.
+func tags(r *http.Request) []string {
+	return strings.FieldsFunc(r.URL.Query().Get("tags"), func(c rune) bool { return c == ',' })
 }

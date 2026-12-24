@@ -94,12 +94,27 @@ export function amount(item: Pick<Item, 'counting' | 'unit'>, qty: number): stri
 }
 
 /** Reads a quantity the way people type it here, with a comma or a point. */
+/** The search and the tags in the address, so both survive going to an item and back. */
+export function readFilter() {
+  const p = new URLSearchParams(location.search)
+  return { query: p.get('q') ?? '', tags: (p.get('tags') ?? '').split(',').filter(Boolean) }
+}
+
+export function filterQuery(query: string, tags: string[]) {
+  const p = new URLSearchParams()
+  if (query) p.set('q', query)
+  if (tags.length) p.set('tags', tags.join(','))
+  return p.size ? '?' + p : ''
+}
+
 export function parseQty(text: string): number | null {
   const clean = text.trim().replace(',', '.')
   return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : null
 }
 
 export const showQty = (qty: number) => String(qty).replace('.', ',')
+
+export type Tag = { name: string; count: number }
 
 export const pathText = (path: Ref[]) => path.map((p) => p.name).join(' → ')
 

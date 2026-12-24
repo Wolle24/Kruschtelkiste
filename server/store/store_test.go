@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -229,6 +230,35 @@ func TestSearch(t *testing.T) {
 	f.ok(err)
 	if target != (Target{"item", id}) {
 		t.Fatalf("target = %+v", target)
+	}
+}
+
+func TestTags(t *testing.T) {
+	f := open(t)
+	f.item(ItemInput{Name: "Bremsbeläge", Tags: []string{"Bike", "Ersatzteil"}})
+	f.item(ItemInput{Name: "Kettenöl", Tags: []string{"bike"}})
+	f.item(ItemInput{Name: "Lipo", Tags: []string{"Drohne"}})
+	f.item(ItemInput{Name: "Bikeständer"})
+	for _, c := range []struct {
+		chosen []string
+		want   []Tag
+		items  int
+	}{
+		{nil, []Tag{{"Bike", 2}, {"Drohne", 1}, {"Ersatzteil", 1}}, 4},
+		{[]string{"BIKE"}, []Tag{{"Bike", 2}, {"Ersatzteil", 1}}, 2},
+		{[]string{"Bike", "Ersatzteil"}, []Tag{{"Bike", 1}, {"Ersatzteil", 1}}, 1},
+		{[]string{"Bike", "Drohne"}, []Tag{}, 0},
+	} {
+		got, err := f.Tags(c.chosen...)
+		f.ok(err)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%v: tags %v, want %v", c.chosen, got, c.want)
+		}
+		items, err := f.Items("", c.chosen...)
+		f.ok(err)
+		if len(items) != c.items {
+			t.Errorf("%v: %d items, want %d", c.chosen, len(items), c.items)
+		}
 	}
 }
 

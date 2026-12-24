@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, app, attempt, tree, type ItemWithPlaces } from '../lib.svelte'
+  import { api, app, attempt, filterQuery, tree, type ItemWithPlaces } from '../lib.svelte'
   import PackageSearch from '@lucide/svelte/icons/package-search'
   import ItemRow from './ItemRow.svelte'
   import Nothing from './Nothing.svelte'
@@ -7,18 +7,18 @@
   import Rows from './Rows.svelte'
   import Thumb from './Thumb.svelte'
 
-  let { query }: { query: string } = $props()
+  let { query, tags }: { query: string; tags: string[] } = $props()
   let items = $state<ItemWithPlaces[] | null>(null)
 
   let latest = 0
   $effect(() => {
-    const q = query.trim()
+    const search = filterQuery(query.trim(), tags)
     const run = ++latest
     const timer = setTimeout(() => {
       // Keeps the search when coming back from an item.
-      history.replaceState(null, '', location.pathname + (q ? '?q=' + encodeURIComponent(q) : ''))
+      history.replaceState(null, '', location.pathname + search)
       attempt(async () => {
-        const found = await api<ItemWithPlaces[]>('GET', '/items?q=' + encodeURIComponent(q))
+        const found = await api<ItemWithPlaces[]>('GET', '/items' + search)
         if (run === latest) items = found
       })
     }, items ? 200 : 0)
@@ -27,7 +27,8 @@
 
   const places = $derived.by(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    if (!words.length) return []
+    // Places have no tags.
+    if (!words.length || tags.length) return []
     return tree(app.places ?? []).filter(({ place }) => words.every((w) => (place.name + ' ' + place.code).toLowerCase().includes(w)))
   })
 </script>
@@ -46,7 +47,7 @@
     {#if items.length}
       <Rows>{#each items as item (item.id)}<ItemRow {item} />{/each}</Rows>
     {:else}
-      <Nothing icon={PackageSearch} title={query.trim() ? 'Kein Artikel gefunden' : 'Noch gibt es keinen Artikel'} />
+      <Nothing icon={PackageSearch} title={query.trim() || tags.length ? 'Kein Artikel gefunden' : 'Noch gibt es keinen Artikel'} />
     {/if}
   {/if}
 </div>
