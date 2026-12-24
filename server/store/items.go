@@ -161,6 +161,21 @@ func (s *Store) Item(id int64) (d ItemDetail, err error) {
 	return
 }
 
+// cleanTags trims tags and leaves out empty ones and those that differ only in case from an earlier one.
+func cleanTags(tags []string) []string {
+	list := []string{}
+	for _, t := range tags {
+		if t = strings.TrimSpace(t); t != "" && !hasTag(list, t) {
+			list = append(list, t)
+		}
+	}
+	return list
+}
+
+func hasTag(tags []string, tag string) bool {
+	return slices.ContainsFunc(tags, func(t string) bool { return strings.EqualFold(t, tag) })
+}
+
 func (in *ItemInput) clean() (tags string, err error) {
 	if in.Name, err = cleanName(in.Name); err != nil {
 		return
@@ -182,14 +197,8 @@ func (in *ItemInput) clean() (tags string, err error) {
 			return "", err
 		}
 	}
-	list := []string{}
-	for _, t := range in.Tags {
-		if t = strings.TrimSpace(t); t != "" && !slices.Contains(list, t) {
-			list = append(list, t)
-		}
-	}
-	in.Tags = list
-	b, err := json.Marshal(list)
+	in.Tags = cleanTags(in.Tags)
+	b, err := json.Marshal(in.Tags)
 	return string(b), err
 }
 
@@ -245,6 +254,40 @@ func (s *Store) UpdateItem(id int64, in ItemInput) error {
 		_, err := tx.Exec(`UPDATE items SET name = ?, notes = ?, tags = ?, unit = ?, counting = ?, min_qty = ?, search = ? WHERE id = ?`,
 			in.Name, in.Notes, tags, in.Unit, in.Counting, in.MinQty, in.search(code), id)
 		return err
+	})
+}
+
+// ChangeTags adds and removes tags on several items at once. All other tags stay.
+func (s *Store) ChangeTags(items []int64, add, remove []string) error {
+	add, remove = cleanTags(add), cleanTags(remove)
+	if len(items) == 0 {
+		return Invalid("Bitte mindestens einen Artikel auswählen.")
+	}
+	if len(add)+len(remove) == 0 {
+		return Invalid("Bitte ein Schlagwort angeben.")
+	}
+	return s.tx(func(tx *sql.Tx) error {
+		for _, id := range items {
+			var in ItemInput
+			var code, tags string
+			err := tx.QueryRow("SELECT name, notes, code, tags FROM items WHERE id = ?", id).Scan(&in.Name, &in.Notes, &code, &tags)
+			if err != nil {
+				return notFound(err)
+			}
+			if err := json.Unmarshal([]byte(tags), &in.Tags); err != nil {
+				return err
+			}
+			in.Tags = slices.DeleteFunc(in.Tags, func(t string) bool { return hasTag(remove, t) })
+			in.Tags = cleanTags(append(in.Tags, add...))
+			b, err := json.Marshal(in.Tags)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec("UPDATE items SET tags = ?, search = ? WHERE id = ?", string(b), in.search(code), id); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

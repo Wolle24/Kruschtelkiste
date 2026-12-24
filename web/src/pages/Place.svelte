@@ -5,6 +5,7 @@
   import PackageOpen from '@lucide/svelte/icons/package-open'
   import Plus from '@lucide/svelte/icons/plus'
   import Printer from '@lucide/svelte/icons/printer'
+  import Tag from '@lucide/svelte/icons/tag'
   import Head from '../parts/Head.svelte'
   import Low from '../parts/Low.svelte'
   import More from '../parts/More.svelte'
@@ -14,10 +15,12 @@
   import { api, ask, attempt, go, loadPlaces, type LocationDetail } from '../lib.svelte'
   import Photo from '../parts/Photo.svelte'
   import Stepper from '../parts/Stepper.svelte'
+  import TagSheet from '../parts/TagSheet.svelte'
   import Thumb from '../parts/Thumb.svelte'
 
   let { id }: { id: number } = $props()
   let place = $state<LocationDetail | null>(null)
+  let tagging = $state(false)
   const load = async () => {
     place = await api('GET', `/locations/${id}`)
     await loadPlaces()
@@ -50,7 +53,15 @@
 
   <div class="grid items-start gap-8 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
     <div class="min-w-0">
-      <h2 class="section-title">Inhalt</h2>
+      <div class="mb-1 flex flex-wrap items-center justify-between gap-x-2">
+        <h2 class="section-title">Inhalt</h2>
+        {#if place.contents.length}
+          <div class="flex gap-1">
+            <Button variant="ghost" size="sm" onclick={() => (tagging = true)}><Tag /> Schlagwörter</Button>
+            <Button variant="ghost" size="sm" href="/etiketten?liste={id}"><Printer /> Etiketten</Button>
+          </div>
+        {/if}
+      </div>
       {#if place.contents.length}
         <Rows>
           {#each place.contents as c (c.id)}
@@ -98,4 +109,5 @@
       </div>
     </aside>
   </div>
+  <TagSheet bind:open={tagging} items={place.contents} all changed={load} />
 {/if}

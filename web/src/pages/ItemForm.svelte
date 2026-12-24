@@ -9,6 +9,7 @@
   import LevelSelect from '../parts/LevelSelect.svelte'
   import Row from '../parts/Row.svelte'
   import Rows from '../parts/Rows.svelte'
+  import TagInput from '../parts/TagInput.svelte'
   import Toggle from '../parts/Toggle.svelte'
   import { api, ask, attempt, go, parseQty, pathText, say, showQty, shrink, type ItemDetail, type ItemWithPlaces } from '../lib.svelte'
   import PhotoPick from '../parts/PhotoPick.svelte'
@@ -171,9 +172,7 @@
     </div>
 
     <div class="panel grid gap-5 p-5">
-      <Labelled label="Schlagwörter" hint="Mit Komma trennen">
-        {#snippet children(id)}<Input {id} bind:value={tags} placeholder="Bike, Elektronik" autocapitalize="none" />{/snippet}
-      </Labelled>
+      <TagInput bind:value={tags} />
       <Labelled label="Notiz">{#snippet children(id)}<Textarea {id} rows={3} bind:value={notes} />{/snippet}</Labelled>
     </div>
     <div class="flex flex-wrap gap-2">

@@ -262,6 +262,34 @@ func TestTags(t *testing.T) {
 	}
 }
 
+func TestChangeTags(t *testing.T) {
+	f := open(t)
+	a := f.item(ItemInput{Name: "Bremsbeläge", Tags: []string{"Bike", "Alt"}})
+	b := f.item(ItemInput{Name: "Lipo", Tags: []string{"bike"}})
+	f.ok(f.ChangeTags([]int64{a, b}, []string{" Ersatz ", "BIKE", ""}, []string{"alt"}))
+	for id, want := range map[int64][]string{a: {"Bike", "Ersatz"}, b: {"bike", "Ersatz"}} {
+		d, err := f.Item(id)
+		f.ok(err)
+		if !slices.Equal(d.Tags, want) {
+			t.Errorf("tags %v, want %v", d.Tags, want)
+		}
+	}
+	for query, want := range map[string]int{"ersatz": 2, "alt": 0} {
+		if items, _ := f.Items(query); len(items) != want {
+			t.Errorf("%q: %d hits, want %d", query, len(items), want)
+		}
+	}
+	// One unknown item: nothing changes at all.
+	if err := f.ChangeTags([]int64{a, 999}, []string{"Neu"}, nil); err == nil {
+		t.Error("unknown item accepted")
+	}
+	if items, _ := f.Items("neu"); len(items) != 0 {
+		t.Error("half a change was saved")
+	}
+	f.refused(f.ChangeTags(nil, []string{"Neu"}, nil))
+	f.refused(f.ChangeTags([]int64{a}, []string{" "}, nil))
+}
+
 func TestUsersAndSessions(t *testing.T) {
 	f := open(t)
 	_, err := f.CreateUser("Anna", "zu kurz", true)

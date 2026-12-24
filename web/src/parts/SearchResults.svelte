@@ -1,18 +1,25 @@
 <script lang="ts">
   import { api, app, attempt, filterQuery, tree, type ItemWithPlaces } from '../lib.svelte'
+  import { Button } from '$lib/components/ui/button'
+  import Tag from '@lucide/svelte/icons/tag'
   import PackageSearch from '@lucide/svelte/icons/package-search'
   import ItemRow from './ItemRow.svelte'
   import Nothing from './Nothing.svelte'
   import Row from './Row.svelte'
   import Rows from './Rows.svelte'
+  import TagSheet from './TagSheet.svelte'
   import Thumb from './Thumb.svelte'
 
   let { query, tags }: { query: string; tags: string[] } = $props()
   let items = $state<ItemWithPlaces[] | null>(null)
+  let tagging = $state(false)
+  // Goes up when the list has to be loaded again.
+  let version = $state(0)
 
   let latest = 0
   $effect(() => {
     const search = filterQuery(query.trim(), tags)
+    void version
     const run = ++latest
     const timer = setTimeout(() => {
       // Keeps the search when coming back from an item.
@@ -43,7 +50,11 @@
     </Rows>
   {/if}
   {#if items}
-    <h2 class="section-title">Artikel ({items.length === 1000 ? 'die ersten 1000' : items.length})</h2>
+    <div class="mt-8 flex flex-wrap items-center justify-between gap-x-2 first:mt-0">
+      <h2 class="section-title">Artikel ({items.length === 1000 ? 'die ersten 1000' : items.length})</h2>
+      {#if items.length}<Button variant="ghost" size="sm" onclick={() => (tagging = true)}><Tag /> Schlagwörter ändern</Button>{/if}
+    </div>
+    <TagSheet bind:open={tagging} {items} changed={() => version++} />
     {#if items.length}
       <Rows>{#each items as item (item.id)}<ItemRow {item} />{/each}</Rows>
     {:else}

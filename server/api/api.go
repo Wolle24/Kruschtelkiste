@@ -64,6 +64,17 @@ func New(s *store.Store, setupCode string) http.Handler {
 	auth("GET /api/items", func(r *http.Request, _ store.User) (any, error) { return s.Items(r.URL.Query().Get("q"), tags(r)...) })
 	auth("GET /api/tags", func(r *http.Request, _ store.User) (any, error) { return s.Tags(tags(r)...) })
 	auth("POST /api/items", a.createItem)
+	auth("POST /api/items/tags", func(r *http.Request, _ store.User) (any, error) {
+		in, err := decode[struct {
+			Items  []int64  `json:"items"`
+			Add    []string `json:"add"`
+			Remove []string `json:"remove"`
+		}](r)
+		if err != nil {
+			return nil, err
+		}
+		return nil, s.ChangeTags(in.Items, in.Add, in.Remove)
+	})
 	auth("GET /api/items/{id}", func(r *http.Request, _ store.User) (any, error) {
 		id, err := pathID(r)
 		if err != nil {

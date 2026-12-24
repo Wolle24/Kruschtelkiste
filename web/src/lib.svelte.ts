@@ -93,7 +93,6 @@ export function amount(item: Pick<Item, 'counting' | 'unit'>, qty: number): stri
   return item.counting === 'rough' ? levels[qty] : `${number.format(qty)} ${item.unit}`
 }
 
-/** Reads a quantity the way people type it here, with a comma or a point. */
 /** The search and the tags in the address, so both survive going to an item and back. */
 export function readFilter() {
   const p = new URLSearchParams(location.search)
@@ -107,6 +106,7 @@ export function filterQuery(query: string, tags: string[]) {
   return p.size ? '?' + p : ''
 }
 
+/** Reads a quantity the way people type it here, with a comma or a point. */
 export function parseQty(text: string): number | null {
   const clean = text.trim().replace(',', '.')
   return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : null
