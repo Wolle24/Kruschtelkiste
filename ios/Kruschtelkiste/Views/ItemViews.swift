@@ -154,7 +154,7 @@ private struct AmountField: View {
     var body: some View {
         // Not LabeledContent: it would have the name read out twice for each control.
         HStack(spacing: 12) {
-            Text(title).accessibilityHidden(true)
+            Text(title).layoutPriority(1).accessibilityHidden(true)
             TextField(title, text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
             Stepper(title, onIncrement: { step(1) }, onDecrement: qty > 0 ? { step(-1) } : nil).labelsHidden()
         }

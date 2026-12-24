@@ -116,12 +116,12 @@ final class FlowTests: XCTestCase {
         see(app.navigationBars["Keller"])
         // An empty place offers this in the middle of the page.
         see(app.buttons["Etwas hineinlegen"]).tap()
-        type("Schrauben", into: app.textFields["Name, z. B. Bremsbeläge"])
-        app.swipeUp()
-        see(app.switches["Erinnern, wenn es knapp wird"]).switches.firstMatch.tap()
-        see(app.steppers["Nachbestellen ab"]).buttons.element(boundBy: 1).tap()
+        // Return closes the keyboard, which would cover the lower half.
+        type("Schrauben\n", into: app.textFields["Name, z. B. Bremsbeläge"])
         for _ in 1...2 { see(app.steppers["Menge"]).buttons.element(boundBy: 1).tap() }
         XCTAssertEqual(app.textFields["Menge"].value as? String, "3")
+        see(app.switches["Erinnern, wenn es knapp wird"]).switches.firstMatch.tap()
+        see(app.steppers["Nachbestellen ab"]).buttons.element(boundBy: 1).tap()
         XCTAssertEqual(app.textFields["Nachbestellen ab"].value as? String, "2")
         shot("B Anlegen")
         app.buttons["Speichern"].tap()
