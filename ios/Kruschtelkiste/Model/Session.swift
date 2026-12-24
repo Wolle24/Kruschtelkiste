@@ -17,6 +17,7 @@ final class Session {
     /// Kept after signing out, so only the password has to be typed again.
     private(set) var lastServer: Server?
     @ObservationIgnored private let photos = NSCache<NSString, UIImage>()
+    @ObservationIgnored private let files = PhotoCache()
 
     init() {
         if let data = Keychain.load(), let saved = try? JSONDecoder().decode(Server.self, from: data) {
@@ -55,6 +56,7 @@ final class Session {
         places = []
         lowItems = 0
         photos.removeAllObjects()
+        Task { await files.clear() }
         keep(old)
     }
 
@@ -123,8 +125,15 @@ final class Session {
 
     func photo(_ name: String) async -> UIImage? {
         if let cached = photos.object(forKey: name as NSString) { return cached }
+        if let data = await files.load(name), let image = UIImage(data: data) {
+            photos.setObject(image, forKey: name as NSString)
+            return image
+        }
         guard let data = try? await request("GET", "/photos/" + name), let image = UIImage(data: data) else { return nil }
+        // Signed out in the meantime: nothing of that account stays on the device.
+        guard server != nil else { return nil }
         photos.setObject(image, forKey: name as NSString)
+        await files.save(data, as: name)
         return image
     }
 

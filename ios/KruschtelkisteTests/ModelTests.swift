@@ -54,6 +54,27 @@ final class ModelTests: XCTestCase {
         XCTAssertNil(detail.contents.first?.item.minQty)
     }
 
+    func testPhotosStayOnTheDevice() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let cache = PhotoCache(folder: folder, limit: 25)
+        let photo = Data(repeating: 7, count: 10)
+        await cache.save(photo, as: "A.jpg")
+        await cache.save(photo, as: "B.jpg")
+        await cache.save(photo, as: "C.jpg")
+        for (name, age) in [("A.jpg", 30.0), ("B.jpg", 20.0), ("C.jpg", 10.0)] {
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: folder.appending(path: name).path)
+        }
+        // A new start reads the same files. Looking at A makes B the one not seen for the longest time.
+        let later = PhotoCache(folder: folder, limit: 25)
+        let a = await later.load("A.jpg")
+        XCTAssertEqual(a, photo)
+        await later.trim()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted(), ["A.jpg", "C.jpg"])
+        await later.clear()
+        let gone = await later.load("A.jpg")
+        XCTAssertNil(gone)
+    }
+
     func testPhotosAreScaledDown() throws {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
