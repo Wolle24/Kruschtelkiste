@@ -69,7 +69,7 @@ struct SearchView: View {
                     }
                 }
             }
-            .listStyle(.insetGrouped)
+            .columnStyle(selection)
             .overlay {
                 if items == nil {
                     ProgressView()
@@ -118,7 +118,7 @@ struct ReorderView: View {
                         }
                     }
                 }
-                .listStyle(.insetGrouped)
+                .columnStyle(selection)
                 .overlay {
                     if items.isEmpty {
                         ContentUnavailableView("Alles da", systemImage: "checkmark.circle",

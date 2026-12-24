@@ -26,7 +26,9 @@ final class PadTests: AppTest {
         XCTAssertTrue(app.buttons["Orte in Hobbyraum"].isHittable)
         shot("3 Artikel quer")
         // Another place on the left replaces everything on the right.
-        app.staticTexts["Hobbyraum"].firstMatch.tap()
+        // Its name is on the page of the item too, so this taps next to the arrow.
+        app.buttons["Orte in Hobbyraum"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .withOffset(CGVector(dx: 110, dy: 0)).tap()
         see(app.staticTexts["Orte darin"])
         XCTAssertFalse(app.staticTexts["Hier liegt es"].exists)
 

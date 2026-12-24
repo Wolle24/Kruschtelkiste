@@ -65,6 +65,12 @@ extension View {
         navigationDestination(for: Step.self) { RoutePage(route: $0.route) }
     }
 
+    /// The look of a list that opens pages, alone or in a column.
+    @ViewBuilder
+    func columnStyle(_ selection: Binding<Step?>?) -> some View {
+        if selection == nil { listStyle(.insetGrouped) } else { listStyle(.sidebar) }
+    }
+
     /// Keeps the rows of a list from getting too wide on large screens.
     func readableWidth() -> some View { modifier(ReadableWidth()) }
 }
@@ -75,6 +81,8 @@ private struct ReadableWidth: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contentMargins(.horizontal, width > 800 ? (width - 760) / 2 : nil, for: .scrollContent)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // Next to a list the space is narrow enough. The margins would also push the rows under that list,
+            // which covers the edge of this page and counts as its safe area.
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.leading > 0 ? 0 : $0.size.width } action: { width = $0 }
     }
 }

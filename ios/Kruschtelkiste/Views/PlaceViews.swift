@@ -50,7 +50,7 @@ struct PlacesView: View {
                     .padding(.leading, CGFloat(min(row.depth, 5)) * 20)
                 }
             }
-            .listStyle(.insetGrouped)
+            .columnStyle(selection)
             .overlay {
                 if session.places.isEmpty {
                     ContentUnavailableView {
