@@ -8,9 +8,12 @@ on:
     inputs:
       device:
         description: Simulator, by the start of its name
-        default: iPhone
+        default: iPhone 17
         type: choice
-        options: [iPhone, iPad Air]
+        options: [iPhone 17, iPad Air]
+      dark:
+        description: Dark look
+        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -18,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -29,7 +32,7 @@ jobs:
       - name: Build the app and start a server
         working-directory: ios
         env:
-          KIND: ${{ inputs.device || 'iPhone' }}
+          KIND: ${{ inputs.device || 'iPhone 17' }}
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available -j | jq -r --arg kind "$KIND" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($kind))] | last | .udid')
@@ -41,9 +44,8 @@ jobs:
           xcodebuild build-for-testing -project Kruschtelkiste.xcodeproj -scheme Kruschtelkiste \
             -destination "id=$DEVICE" -derivedDataPath build | grep -E "error:|warning: [^n]|BUILD" | sort -u
           wait $SERVER
-          # iPhone shows the light look, iPad the dark one.
           xcrun simctl bootstatus "$DEVICE"
-          if [ "$KIND" != iPhone ]; then xcrun simctl ui "$DEVICE" appearance dark; fi
+          if [ "${{ inputs.dark }}" = true ]; then xcrun simctl ui "$DEVICE" appearance dark; fi
           echo "TEST_RUNNER_BOX_CODE=$(cat /tmp/code)" >> "$GITHUB_ENV"
       - name: Test in the simulator
         working-directory: ios

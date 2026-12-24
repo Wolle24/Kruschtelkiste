@@ -13,6 +13,11 @@ final class PadTests: AppTest {
     func testColumns() {
         signIn()
         see(app.staticTexts["Wähle links einen Ort"])
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        shot("0 Start quer")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
         see(app.buttons["Orte in Hobbyraum"]).tap()
         see(app.staticTexts["Box 1"]).tap()
         see(app.steppers["Menge von Bremsbeläge"])

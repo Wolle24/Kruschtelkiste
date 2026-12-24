@@ -42,8 +42,8 @@ struct Columns<Sidebar: View>: View {
                 }
             }
             .navigationSplitViewStyle(.balanced)
-            // Reaches behind the status bar, which the columns leave free.
-            .pageBackground()
+            // The columns would otherwise start below the status bar, with a visible edge above the list.
+            .ignoresSafeArea(.container, edges: .top)
         } else {
             NavigationStack(path: $path) { sidebar(nil).routes() }
         }
