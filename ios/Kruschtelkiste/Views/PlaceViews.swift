@@ -54,9 +54,10 @@ struct PlaceView: View {
         var id: String { String(describing: self) }
     }
     @State private var sheet: Sheet?
+    @State private var page = UUID()
 
     var body: some View {
-        Loaded { try await session.get("/locations/\(id)") as PlaceDetail } page: { page($0) }
+        Loaded { try await session.get("/locations/\(id)") as PlaceDetail } page: { content($0) }
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .item: ItemForm(place: id)
@@ -67,13 +68,13 @@ struct PlaceView: View {
             }
     }
 
-    private func page(_ detail: PlaceDetail) -> some View {
+    private func content(_ detail: PlaceDetail) -> some View {
         List {
-            HeroPhoto(name: detail.place.photo)
+            HeroPhoto(name: detail.place.photo, height: 150)
             if detail.path.count > 1 || !detail.place.notes.isEmpty {
                 Section {
                     if let parent = detail.path.dropLast().last {
-                        NavigationLink(value: Route.place(parent.id)) {
+                        NavigationLink(value: Step(route: .place(parent.id), page: page)) {
                             Label(Format.path(detail.path.dropLast()), systemImage: "mappin.and.ellipse")
                         }
                     }
@@ -86,7 +87,7 @@ struct PlaceView: View {
                         HStack(alignment: .top, spacing: 12) {
                             Thumb(name: content.item.photo, symbol: "shippingbox")
                             VStack(alignment: .leading, spacing: 8) {
-                                NavigationLink(value: Route.item(content.id)) {
+                                NavigationLink(value: Step(route: .item(content.id), page: page)) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(content.item.name).font(.headline)
                                         if content.item.low { LowBadge() }
@@ -101,7 +102,7 @@ struct PlaceView: View {
             if !detail.children.isEmpty {
                 Section("Orte darin") {
                     ForEach(detail.children) { child in
-                        NavigationLink(value: Route.place(child.id)) {
+                        NavigationLink(value: Step(route: .place(child.id), page: page)) {
                             HStack(spacing: 12) {
                                 Thumb(name: child.photo, symbol: "archivebox")
                                 Text(child.name)
@@ -158,7 +159,7 @@ struct ActionsMenu<Extra: View>: View {
             Section {
                 PhotoButtons(source: $source)
                 if !photo.isEmpty {
-                    Button("Foto löschen", systemImage: "photo.badge.minus", role: .destructive) { save(nil) }
+                    Button("Foto löschen", systemImage: "trash", role: .destructive) { save(nil) }
                 }
             }
             Section("Kurzcode \(code)") {
@@ -227,7 +228,6 @@ struct InventoryView: View {
         var qty: Double? { Format.parse(text) }
     }
 
-    @State private var title = "Inventar"
     @State private var rows: [Row]?
     @State private var query = ""
     @State private var found: [FoundItem] = []
@@ -270,7 +270,7 @@ struct InventoryView: View {
                 }
             }
         }
-        .navigationTitle(title)
+        .navigationTitle("Inventar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
@@ -287,7 +287,6 @@ struct InventoryView: View {
             guard rows == nil else { return }
             await session.attempt {
                 let detail: PlaceDetail = try await session.get("/locations/\(id)")
-                title = "Inventar: \(detail.place.name)"
                 rows = detail.contents.map { Row(item: $0.item, before: $0.qty, text: Format.editable($0.qty), checked: false) }
             }
         }

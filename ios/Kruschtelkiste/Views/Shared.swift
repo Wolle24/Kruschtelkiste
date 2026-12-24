@@ -82,12 +82,13 @@ struct Thumb: View {
 /// The large photo at the top of a page. Tapping it shows it in full.
 struct HeroPhoto: View {
     let name: String
+    var height: CGFloat = 220
     @State private var large = false
 
     var body: some View {
         if !name.isEmpty {
             Button { large = true } label: {
-                Color.clear.frame(height: 220).overlay { Photo(name: name) }.clipShape(.rect(cornerRadius: 24))
+                Color.clear.frame(height: height).overlay { Photo(name: name) }.clipShape(.rect(cornerRadius: 24))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Foto vergrößern")
@@ -246,11 +247,15 @@ struct PlacePicker: View {
 /// Adds the pages that every tab can open.
 extension View {
     func routes() -> some View {
-        navigationDestination(for: Route.self) { route in
-            switch route {
-            case .place(let id): PlaceView(id: id)
-            case .item(let id): ItemView(id: id)
-            }
+        navigationDestination(for: Route.self) { target($0) }
+            .navigationDestination(for: Step.self) { target($0.route) }
+    }
+
+    @ViewBuilder
+    private func target(_ route: Route) -> some View {
+        switch route {
+        case .place(let id): PlaceView(id: id)
+        case .item(let id): ItemView(id: id)
         }
     }
 }

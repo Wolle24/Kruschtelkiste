@@ -16,9 +16,10 @@ struct ItemView: View {
         }
     }
     @State private var sheet: Sheet?
+    @State private var page = UUID()
 
     var body: some View {
-        Loaded { try await session.get("/items/\(id)") as ItemDetail } page: { page($0) }
+        Loaded { try await session.get("/items/\(id)") as ItemDetail } page: { content($0) }
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .add(let item): StoreForm(item: item, from: nil)
@@ -28,7 +29,7 @@ struct ItemView: View {
             }
     }
 
-    private func page(_ detail: ItemDetail) -> some View {
+    private func content(_ detail: ItemDetail) -> some View {
         let item = detail.item
         return List {
             HeroPhoto(name: item.photo)
@@ -48,7 +49,7 @@ struct ItemView: View {
             Section("Hier liegt es") {
                 ForEach(detail.places) { spot in
                     VStack(alignment: .leading, spacing: 8) {
-                        NavigationLink(value: Route.place(spot.id)) {
+                        NavigationLink(value: Step(route: .place(spot.id), page: page)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(spot.path.last?.name ?? "").font(.headline)
                                 if spot.path.count > 1 {

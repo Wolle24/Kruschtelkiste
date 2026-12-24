@@ -153,3 +153,10 @@ enum Route: Hashable {
     case place(Int)
     case item(Int)
 }
+
+/// A link on a page that can itself lie on the way to its target. SwiftUI marks every link whose value
+/// is already on the way as selected; the id of the page keeps the values apart.
+struct Step: Hashable {
+    let route: Route
+    let page: UUID
+}

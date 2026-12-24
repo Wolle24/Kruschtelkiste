@@ -69,7 +69,7 @@ final class FlowTests: XCTestCase {
         see(app.buttons["Inventar"])
         shot("5 Aktionen")
         app.buttons["Inventar"].tap()
-        see(app.navigationBars["Inventar: Box 1"])
+        see(app.navigationBars["Inventar"])
         let count = see(app.textFields["Menge von Bremsbeläge"])
         // Puts the cursor behind the number.
         count.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
