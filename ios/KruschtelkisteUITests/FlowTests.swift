@@ -44,20 +44,31 @@ final class FlowTests: XCTestCase {
             sleep(1)
         }
 
+        see(app.staticTexts["Hobbyraum"])
+        shot("1 Orte")
+        app.tabBars.buttons["Suchen"].tap()
         see(app.staticTexts["Bremsbeläge"])
-        shot("1 Suchen")
+        shot("2 Suche")
 
         app.tabBars.buttons["Scannen"].tap()
         // The simulator has no camera, so the code is typed in.
+        see(app.buttons["Kurzcode eingeben"].firstMatch).tap()
         type(ProcessInfo.processInfo.environment["BOX_CODE"] ?? "", into: app.textFields["Kurzcode"])
         app.buttons["Öffnen"].tap()
         see(app.navigationBars["Box 1"])
-        see(app.buttons["Bremsbeläge: eins entnehmen"]).tap()
+        shot("3 Box mit Foto")
+        let stepper = see(app.steppers["Menge von Bremsbeläge"])
+        if !stepper.isHittable { app.swipeUp() }
+        shot("4 Box")
+        // Two quick taps on plus and three on minus are one booking: 2 + 2 - 3 = 1.
+        for button in [1, 1, 0, 0, 0] { stepper.buttons.element(boundBy: button).tap() }
         see(app.buttons["1 Paar"])
         see(app.staticTexts["nachbestellen"])
-        shot("2 Box")
 
-        app.staticTexts["Inventar"].tap()
+        see(app.buttons["Aktionen"]).tap()
+        see(app.buttons["Inventar"])
+        shot("5 Aktionen")
+        app.buttons["Inventar"].tap()
         see(app.navigationBars["Inventar: Box 1"])
         let count = see(app.textFields["Menge von Bremsbeläge"])
         // Puts the cursor behind the number.
@@ -65,7 +76,7 @@ final class FlowTests: XCTestCase {
         count.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + "6")
         if !app.staticTexts["Abweichungen"].waitForExistence(timeout: 2) { app.swipeUp() }
         see(app.staticTexts["Abweichungen"])
-        shot("3 Inventar")
+        shot("6 Inventar")
         app.buttons["Speichern"].tap()
         see(app.buttons["Trotzdem speichern"]).tap()
         see(app.buttons["6 Paar"])
@@ -73,26 +84,31 @@ final class FlowTests: XCTestCase {
         app.staticTexts["Bremsbeläge"].firstMatch.tap()
         see(app.navigationBars["Bremsbeläge"])
         see(app.staticTexts["Hier liegt es"])
-        shot("4 Artikel")
-        while !app.staticTexts["Etikett drucken"].isHittable { app.swipeUp() }
-        app.staticTexts["Etikett drucken"].tap()
+        sleep(1)
+        shot("7 Artikel")
+        app.swipeUp()
+        see(app.staticTexts["Verlauf"])
+        shot("8 Artikel unten")
+        see(app.buttons["Aktionen"]).tap()
+        see(app.buttons["Etikett drucken"]).tap()
         see(app.buttons["Drucken"])
-        sleep(3)
-        shot("5 Etikett")
+        sleep(2)
+        shot("9 Etikett")
+        app.buttons["Fertig"].tap()
 
+        app.tabBars.buttons["Bestellen"].tap()
+        see(app.staticTexts["Alles da"])
         app.tabBars.buttons["Orte"].tap()
         see(app.buttons["Ort anlegen"]).tap()
         type("Keller", into: app.textFields["Name, z. B. Box 1"])
         app.buttons["Speichern und Etikett drucken"].tap()
         see(app.buttons["Drucken"])
-        shot("6 Etikett nach dem Anlegen")
         app.buttons["Fertig"].tap()
         see(app.staticTexts["Keller"])
-        shot("7 Orte")
 
         // The session survives a restart.
         app.terminate()
         app.launch()
-        see(app.staticTexts["Bremsbeläge"])
+        see(app.staticTexts["Keller"])
     }
 }

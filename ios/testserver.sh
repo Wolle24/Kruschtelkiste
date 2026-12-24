@@ -17,5 +17,9 @@ post POST /locations '{"name":"Box 1","parent_id":1}' > /dev/null
 post POST /items '{"name":"Bremsbeläge","unit":"Paar","min_qty":1,"location_id":2,"qty":2,"tags":["Bike"]}' > /dev/null
 post POST /items '{"name":"Mini-Drohne","location_id":2,"qty":1}' > /dev/null
 post POST /items '{"name":"Kettenöl","counting":"rough","min_qty":1,"location_id":2,"qty":2}' > /dev/null
+post POST /items '{"name":"Kunststoff Endkappen für Schaltzugaußenhülle","location_id":2,"qty":12}' > /dev/null
+for path in items/1 items/4 locations/2; do
+  curl -fs -X PUT -H "Authorization: Bearer $TOKEN" "$API/$path/photo" --data-binary @../ios/Kruschtelkiste/Assets.xcassets/AppIcon.appiconset/icon.png > /dev/null
+done
 post PUT /labels '{"address":"https://lager.example.de"}' > /dev/null
 curl -fs -H "Authorization: Bearer $TOKEN" "$API/locations/2" | jq -r .code

@@ -22,7 +22,14 @@ struct SearchView: View {
             List {
                 if !places.isEmpty {
                     Section("Orte") {
-                        ForEach(places) { row in NavigationLink(row.path, value: Route.place(row.id)) }
+                        ForEach(places) { row in
+                            NavigationLink(value: Route.place(row.id)) {
+                                HStack(spacing: 12) {
+                                    Thumb(name: row.place.photo, symbol: "archivebox")
+                                    Text(row.path)
+                                }
+                            }
+                        }
                     }
                 }
                 if let items, !items.isEmpty {
@@ -45,8 +52,8 @@ struct SearchView: View {
                     }
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Schlagwort oder Kurzcode")
-            .navigationTitle("Suchen")
+            .searchable(text: $query, prompt: "Name, Schlagwort oder Kurzcode")
+            .navigationTitle("Suche")
             .toolbar { Button("Artikel anlegen", systemImage: "plus") { adding = true } }
             .routes()
         }
@@ -68,11 +75,12 @@ struct ReorderView: View {
             Loaded { try await session.get("/reorder") as [FoundItem] } page: { items in
                 List(items) { found in
                     NavigationLink(value: Route.item(found.id)) {
-                        HStack {
-                            Thumb(name: found.item.photo)
-                            Text(found.item.name)
-                            Spacer()
-                            Text("noch \(Format.amount(found.item.total, of: found.item))").foregroundStyle(.secondary)
+                        HStack(spacing: 12) {
+                            Thumb(name: found.item.photo, symbol: "shippingbox")
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(found.item.name).font(.headline)
+                                Text("Noch \(Format.amount(found.item.total, of: found.item))").font(.subheadline).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -94,8 +102,9 @@ struct ReorderView: View {
     }
 }
 
-struct MoreView: View {
+struct SettingsView: View {
     @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
     @State private var leaving = false
 
     var body: some View {
@@ -114,7 +123,9 @@ struct MoreView: View {
                         Button("Abmelden", role: .destructive) { Task { await session.signOut() } }
                     }
             }
-            .navigationTitle("Mehr")
+            .navigationTitle("Einstellungen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Fertig") { dismiss() } }
         }
     }
 }

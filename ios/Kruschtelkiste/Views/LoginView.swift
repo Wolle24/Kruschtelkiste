@@ -14,19 +14,33 @@ struct LoginView: View {
         NavigationStack {
             Form {
                 Section {
+                    VStack(spacing: 12) {
+                        Image(systemName: "archivebox.fill").font(.system(size: 56)).foregroundStyle(.tint).accessibilityHidden(true)
+                        Text("Kruschtelkiste").font(.largeTitle.bold())
+                        Text("Melde dich mit denselben Daten an wie im Browser.").foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .listRowBackground(Color.clear)
+                Section {
                     TextField("Adresse, z. B. lager.example.de", text: $address)
                         .keyboardType(.URL).textContentType(.URL)
                     TextField("Name", text: $name).textContentType(.username)
                     SecureField("Passwort", text: $password).textContentType(.password)
-                } footer: {
-                    Text("Adresse, Name und Passwort sind dieselben wie im Browser.")
                 }
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
 
                 if let problem { Text(problem).foregroundStyle(.red) }
-                Button(busy ? "Moment …" : "Anmelden", action: signIn)
+                Section {
+                    Button(action: signIn) {
+                        Text(busy ? "Moment …" : "Anmelden").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(busy || address.isEmpty || name.isEmpty || password.isEmpty)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
 
                 Section {
                     DisclosureGroup("Cloudflare Access") {
@@ -39,7 +53,6 @@ struct LoginView: View {
                     Text("Nur nötig, wenn vor deinem Server zusätzlich eine Anmeldung von Cloudflare liegt.")
                 }
             }
-            .navigationTitle("Kruschtelkiste")
         }
         .onAppear {
             guard let last = session.lastServer else { return }

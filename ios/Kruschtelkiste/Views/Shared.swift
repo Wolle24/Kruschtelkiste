@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Loads the surrounding page again and returns when it shows the new state.
+    @Entry var reload: () async -> Void = {}
+}
+
 /// Loads a value when the page appears and again after every change.
 struct Loaded<Value, Page: View>: View {
     @Environment(Session.self) private var session
@@ -12,7 +17,7 @@ struct Loaded<Value, Page: View>: View {
     var body: some View {
         Group {
             if let value {
-                page(value).refreshable { await reload() }
+                page(value).refreshable { await reload() }.environment(\.reload, reload)
             } else if let problem {
                 ContentUnavailableView {
                     Label("Nicht geladen", systemImage: "exclamationmark.triangle")
@@ -56,10 +61,39 @@ struct Photo: View {
 
 struct Thumb: View {
     let name: String
+    let symbol: String
+
+    var body: some View {
+        Group {
+            if name.isEmpty {
+                Image(systemName: symbol).font(.title3).foregroundStyle(.tint)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.tint.opacity(0.12))
+                    .accessibilityHidden(true)
+            } else {
+                Photo(name: name)
+            }
+        }
+        .frame(width: 52, height: 52)
+        .clipShape(.rect(cornerRadius: 12))
+    }
+}
+
+/// The large photo at the top of a page. Tapping it shows it in full.
+struct HeroPhoto: View {
+    let name: String
+    @State private var large = false
 
     var body: some View {
         if !name.isEmpty {
-            Photo(name: name).frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 8))
+            Button { large = true } label: {
+                Color.clear.frame(height: 220).overlay { Photo(name: name) }.clipShape(.rect(cornerRadius: 24))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Foto vergrößern")
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .sheet(isPresented: $large) { FullPhoto(name: name) }
         }
     }
 }
@@ -79,7 +113,7 @@ struct ItemRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Thumb(name: found.item.photo)
+            Thumb(name: found.item.photo, symbol: "shippingbox")
             VStack(alignment: .leading, spacing: 2) {
                 Text(found.item.name).font(.headline)
                 if found.places.isEmpty {
@@ -95,71 +129,100 @@ struct ItemRow: View {
     }
 }
 
-/// Minus, quantity and plus for one item in one place. Tapping the quantity overwrites it.
+/// Quantity and stepper for one item in one place. Tapping the quantity overwrites it.
 struct StockControl: View {
     @Environment(Session.self) private var session
+    @Environment(\.reload) private var reload
     let item: Item
     let place: Int
     let qty: Double
 
-    @State private var busy = false
+    /// Steps the page shows already, and the part of them that is on its way to the server.
+    @State private var steps = 0.0
+    @State private var sent = 0.0
+    @State private var sending = false
+    @State private var pause: Task<Void, Never>?
     @State private var editing = false
     @State private var text = ""
 
     private struct Delta: Encodable { let locationId: Int; let delta: Double }
     private struct Total: Encodable { let locationId: Int; let qty: Double }
 
+    private var shown: Double { max(0, qty + steps) }
+
     var body: some View {
-        Group {
+        HStack {
             if item.counting == .rough {
-                Menu(Format.amount(qty, of: item)) {
-                    ForEach(Format.levels.indices, id: \.self) { level in
-                        Button(Format.levels[level]) { send(Total(locationId: place, qty: Double(level))) }
-                    }
+                Text("Füllstand").foregroundStyle(.secondary)
+                Spacer()
+                Picker("Füllstand von \(item.name)", selection: Binding { Int(qty) } set: { overwrite(Double($0)) }) {
+                    ForEach(Format.levels.indices, id: \.self) { Text(Format.levels[$0]).tag($0) }
                 }
-                .accessibilityLabel("Füllstand von \(item.name): \(Format.amount(qty, of: item))")
+                .labelsHidden()
             } else {
-                HStack(spacing: 4) {
-                    button("minus", "\(item.name): eins entnehmen") { send(Delta(locationId: place, delta: -min(1, qty))) }
-                        .disabled(qty <= 0)
-                    Button(Format.amount(qty, of: item)) {
-                        text = Format.editable(qty)
-                        editing = true
-                    }
-                    .foregroundStyle(.primary)
-                    .accessibilityHint("Menge ändern")
-                    button("plus", "\(item.name): eins dazulegen") { send(Delta(locationId: place, delta: 1)) }
+                Button(Format.amount(shown, of: item)) {
+                    text = Format.editable(shown)
+                    editing = true
                 }
+                .buttonStyle(.borderless)
+                .monospacedDigit()
+                .accessibilityHint("Menge eingeben")
+                Spacer()
+                Stepper("Menge von \(item.name)", onIncrement: { step(1) }, onDecrement: shown > 0 ? { step(-min(1, shown)) } : nil)
+                    .labelsHidden()
             }
         }
-        .buttonStyle(.borderless)
-        .disabled(busy)
-        .sensoryFeedback(.success, trigger: qty)
+        .sensoryFeedback(.selection, trigger: shown)
+        .onChange(of: qty) { settle() }
+        .onDisappear(perform: flush)
         .alert("Menge von \(item.name)", isPresented: $editing) {
             TextField("Menge", text: $text).keyboardType(.decimalPad)
             Button("Abbrechen", role: .cancel) {}
             Button("Speichern") {
-                if let value = Format.parse(text) {
-                    send(Total(locationId: place, qty: value))
-                } else {
-                    session.problem = "„\(text)“ ist keine Menge."
-                }
+                if let value = Format.parse(text) { overwrite(value) } else { session.problem = "„\(text)“ ist keine Menge." }
             }
         }
     }
 
-    private func button(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).frame(width: 40, height: 40).background(.quaternary, in: .circle)
+    /// Several quick steps become one booking, and one line in the history.
+    private func step(_ change: Double) {
+        steps += change
+        pause?.cancel()
+        pause = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled { flush() }
         }
-        .accessibilityLabel(label)
     }
 
-    private func send(_ body: some Encodable) {
-        busy = true
+    private func flush() {
+        pause?.cancel()
+        guard !sending, steps != 0 else { return }
+        sending = true
+        sent = steps
+        let body = Delta(locationId: place, delta: steps)
         Task {
-            await session.attempt { try await session.send("POST", "/items/\(item.id)/stock", body) }
-            busy = false
+            await session.attempt {
+                try await session.send("POST", "/items/\(item.id)/stock", body)
+                await reload()
+            }
+            settle()
+            sending = false
+            // Steps made while this was under way.
+            flush()
+        }
+    }
+
+    /// The loaded quantity contains what was sent, or sending failed.
+    private func settle() {
+        steps -= sent
+        sent = 0
+    }
+
+    private func overwrite(_ value: Double) {
+        pause?.cancel()
+        steps = sent
+        Task {
+            await session.attempt { try await session.send("POST", "/items/\(item.id)/stock", Total(locationId: place, qty: value)) }
         }
     }
 }
@@ -187,8 +250,6 @@ extension View {
             switch route {
             case .place(let id): PlaceView(id: id)
             case .item(let id): ItemView(id: id)
-            case .inventory(let id): InventoryView(id: id)
-            case .label(let code, let name): LabelView(code: code, name: name)
             }
         }
     }
@@ -216,7 +277,6 @@ struct FormSheet<Fields: View>: View {
         NavigationStack {
             if let label {
                 LabelView(code: label.code, name: label.name)
-                    .toolbar { Button("Fertig") { dismiss() } }
             } else {
                 form
             }

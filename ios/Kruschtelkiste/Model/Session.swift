@@ -7,6 +7,8 @@ import UIKit
 final class Session {
     private(set) var server: Server?
     private(set) var places: [Place] = []
+    /// How many items are running low.
+    private(set) var lowItems = 0
     /// Goes up with every change, so open pages know when to load again.
     private(set) var revision = 0
     /// Shown as an alert.
@@ -51,6 +53,7 @@ final class Session {
         guard var old = server else { return }
         old.token = ""
         places = []
+        lowItems = 0
         photos.removeAllObjects()
         keep(old)
     }
@@ -94,8 +97,10 @@ final class Session {
         return try Server.decoder.decode(Created.self, from: data).id
     }
 
-    func loadPlaces() async throws {
+    func loadShared() async throws {
         places = try await get("/locations")
+        let low: [FoundItem] = try await get("/reorder")
+        lowItems = low.count
     }
 
     /// Runs an action for a button and shows what went wrong.

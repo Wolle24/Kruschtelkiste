@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ItemView: View {
     @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
     let id: Int
 
     private enum Sheet: Identifiable {
@@ -18,7 +19,6 @@ struct ItemView: View {
 
     var body: some View {
         Loaded { try await session.get("/items/\(id)") as ItemDetail } page: { page($0) }
-            .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .add(let item): StoreForm(item: item, from: nil)
@@ -31,6 +31,7 @@ struct ItemView: View {
     private func page(_ detail: ItemDetail) -> some View {
         let item = detail.item
         return List {
+            HeroPhoto(name: item.photo)
             Section {
                 LabeledContent("Insgesamt") { Text(Format.amount(item.total, of: item)).bold() }
                 if let min = item.minQty {
@@ -41,22 +42,36 @@ struct ItemView: View {
                         }
                     }
                 }
-                if !item.tags.isEmpty { Text(item.tags.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary) }
+                if !item.tags.isEmpty { Label(item.tags.joined(separator: ", "), systemImage: "tag") }
+                if !item.notes.isEmpty { Label(item.notes, systemImage: "note.text") }
             }
             Section("Hier liegt es") {
-                if detail.places.isEmpty { Text("Gerade nirgends.").foregroundStyle(.secondary) }
                 ForEach(detail.places) { spot in
-                    NavigationLink(Format.path(spot.path), value: Route.place(spot.id)).listRowSeparator(.hidden, edges: .bottom)
-                    HStack {
+                    VStack(alignment: .leading, spacing: 8) {
+                        NavigationLink(value: Route.place(spot.id)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(spot.path.last?.name ?? "").font(.headline)
+                                if spot.path.count > 1 {
+                                    Text(Format.path(spot.path.dropLast())).font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
                         StockControl(item: item, place: spot.id, qty: spot.qty)
-                        Spacer()
-                        Button("Umlagern") { sheet = .move(item, spot) }.buttonStyle(.bordered)
+                    }
+                    .swipeActions {
+                        Button("Umlagern", systemImage: "arrow.right.arrow.left") { sheet = .move(item, spot) }.tint(.indigo)
+                    }
+                }
+                if detail.places.count == 1, let spot = detail.places.first {
+                    Button("Umlagern", systemImage: "arrow.right.arrow.left") { sheet = .move(item, spot) }
+                } else if !detail.places.isEmpty {
+                    Menu {
+                        ForEach(detail.places) { spot in Button("Aus \(Format.path(spot.path))") { sheet = .move(item, spot) } }
+                    } label: {
+                        Label("Umlagern", systemImage: "arrow.right.arrow.left")
                     }
                 }
                 Button("An einem Ort einlagern", systemImage: "plus") { sheet = .add(item) }
-            }
-            AboutSection(name: item.name, code: item.code, photo: item.photo, notes: item.notes, url: "/items/\(id)") {
-                sheet = .edit(item)
             }
             if !detail.movements.isEmpty {
                 Section("Verlauf") {
@@ -69,10 +84,10 @@ struct ItemView: View {
                             }
                             Spacer()
                             if n < 5 && m.canUndo {
-                                Button("Rückgängig") {
+                                Button("Rückgängig", systemImage: "arrow.uturn.backward") {
                                     Task { await session.attempt { try await session.send("POST", "/movements/\(m.id)/undo") } }
                                 }
-                                .buttonStyle(.bordered)
+                                .labelStyle(.iconOnly).buttonStyle(.borderless)
                             }
                         }
                     }
@@ -80,6 +95,12 @@ struct ItemView: View {
             }
         }
         .navigationTitle(item.name)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                ActionsMenu(name: item.name, code: item.code, photo: item.photo, url: "/items/\(id)",
+                            edit: { sheet = .edit(item) }, leave: { dismiss() }) {}
+            }
+        }
     }
 }
 
@@ -144,6 +165,7 @@ struct ItemForm: View {
     @State private var qty = "1"
     @State private var level = 2
     @State private var photo: UIImage?
+    @State private var source: PhotoSource?
     @State private var similar: [FoundItem] = []
 
     init(place: Int?) {
@@ -167,7 +189,7 @@ struct ItemForm: View {
             Section {
                 TextField("Name, z. B. Bremsbeläge", text: $input.name)
                 if item == nil {
-                    PhotoButtons { photo = $0 }
+                    PhotoButtons(source: $source)
                     if let photo {
                         Image(uiImage: photo).resizable().scaledToFit().frame(maxHeight: 160).accessibilityLabel("Gewähltes Foto")
                     }
@@ -223,6 +245,7 @@ struct ItemForm: View {
                 TextField("Notiz", text: $input.notes, axis: .vertical).lineLimit(2...6)
             }
         }
+        .photoSource($source) { photo = $0 }
         .task(id: input.name) {
             // Offers items that already exist, so the same thing is not entered twice.
             let query = input.name.trimmingCharacters(in: .whitespaces)

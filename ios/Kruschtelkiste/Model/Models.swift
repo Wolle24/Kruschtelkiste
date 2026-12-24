@@ -152,6 +152,4 @@ struct Count: Encodable {
 enum Route: Hashable {
     case place(Int)
     case item(Int)
-    case inventory(Int)
-    case label(code: String, name: String)
 }

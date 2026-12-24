@@ -1,21 +1,41 @@
 import PhotosUI
 import SwiftUI
 
-/// Takes a photo with the camera or picks one from the library.
+enum PhotoSource { case camera, library }
+
+/// The entries for a menu or a form. The view around them needs `photoSource`.
 struct PhotoButtons: View {
-    let picked: (UIImage) -> Void
-    @State private var camera = false
-    @State private var library = false
-    @State private var selection: PhotosPickerItem?
+    @Binding var source: PhotoSource?
 
     var body: some View {
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
             // Goes straight to the server; nothing is written to the photo library.
-            Button("Foto aufnehmen", systemImage: "camera") { camera = true }
-                .fullScreenCover(isPresented: $camera) { Camera(picked: picked).ignoresSafeArea() }
+            Button("Foto aufnehmen", systemImage: "camera") { source = .camera }
         }
-        Button("Bild aus der Mediathek", systemImage: "photo.on.rectangle") { library = true }
-            .photosPicker(isPresented: $library, selection: $selection, matching: .images)
+        Button("Bild aus der Mediathek", systemImage: "photo.on.rectangle") { source = .library }
+    }
+}
+
+extension View {
+    /// Opens the camera or the photo library.
+    func photoSource(_ source: Binding<PhotoSource?>, picked: @escaping (UIImage) -> Void) -> some View {
+        modifier(PhotoSourceModifier(source: source, picked: picked))
+    }
+}
+
+private struct PhotoSourceModifier: ViewModifier {
+    @Binding var source: PhotoSource?
+    let picked: (UIImage) -> Void
+    @State private var selection: PhotosPickerItem?
+
+    private func shows(_ wanted: PhotoSource) -> Binding<Bool> {
+        Binding { source == wanted } set: { if !$0, source == wanted { source = nil } }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(isPresented: shows(.camera)) { Camera(picked: picked).ignoresSafeArea() }
+            .photosPicker(isPresented: shows(.library), selection: $selection, matching: .images)
             .onChange(of: selection) {
                 guard let selection else { return }
                 Task {
@@ -26,40 +46,7 @@ struct PhotoButtons: View {
     }
 }
 
-/// Shows the photo of a place or an item and replaces it on the server.
-struct PhotoEditor: View {
-    @Environment(Session.self) private var session
-    let photo: String
-    let url: String
-    @State private var busy = false
-    @State private var large = false
-
-    var body: some View {
-        if !photo.isEmpty {
-            Button { large = true } label: {
-                Photo(name: photo).frame(maxWidth: .infinity).frame(height: 200).clipShape(.rect(cornerRadius: 10))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Foto vergrößern")
-            .sheet(isPresented: $large) { FullPhoto(name: photo) }
-        }
-        PhotoButtons { save($0) }.disabled(busy)
-        if busy { ProgressView() }
-        if !photo.isEmpty {
-            Button("Foto löschen", systemImage: "trash", role: .destructive) { save(nil) }.foregroundStyle(.red).disabled(busy)
-        }
-    }
-
-    private func save(_ image: UIImage?) {
-        busy = true
-        Task {
-            await session.attempt { try await session.setPhoto(image, at: url) }
-            busy = false
-        }
-    }
-}
-
-private struct FullPhoto: View {
+struct FullPhoto: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     let name: String

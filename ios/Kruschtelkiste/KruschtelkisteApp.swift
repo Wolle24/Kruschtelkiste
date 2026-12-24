@@ -33,18 +33,41 @@ struct RootView: View {
 
 struct MainView: View {
     @Environment(Session.self) private var session
-    @State private var tab = Tab.search
+    @State private var tab = Page.places
 
-    enum Tab { case search, scan, places, reorder, more }
+    enum Page { case places, scan, reorder, search }
 
     var body: some View {
-        TabView(selection: $tab) {
-            SearchView().tabItem { Label("Suchen", systemImage: "magnifyingglass") }.tag(Tab.search)
-            ScanView(visible: tab == .scan).tabItem { Label("Scannen", systemImage: "qrcode.viewfinder") }.tag(Tab.scan)
-            PlacesView().tabItem { Label("Orte", systemImage: "archivebox") }.tag(Tab.places)
-            ReorderView().tabItem { Label("Bestellen", systemImage: "cart") }.tag(Tab.reorder)
-            MoreView().tabItem { Label("Mehr", systemImage: "ellipsis") }.tag(Tab.more)
+        tabs
+            .minimizingTabBar()
+            .task(id: session.revision) { await session.attempt(session.loadShared) }
+    }
+
+    @ViewBuilder
+    private var tabs: some View {
+        if #available(iOS 18, *) {
+            TabView(selection: $tab) {
+                Tab("Orte", systemImage: "archivebox", value: Page.places) { PlacesView() }
+                Tab("Scannen", systemImage: "qrcode.viewfinder", value: Page.scan) { ScanView(visible: tab == .scan) }
+                Tab("Bestellen", systemImage: "cart", value: Page.reorder) { ReorderView() }.badge(session.lowItems)
+                Tab(value: Page.search, role: .search) { SearchView() }
+            }
+            .tabViewStyle(.sidebarAdaptable)
+        } else {
+            TabView(selection: $tab) {
+                PlacesView().tabItem { Label("Orte", systemImage: "archivebox") }.tag(Page.places)
+                ScanView(visible: tab == .scan).tabItem { Label("Scannen", systemImage: "qrcode.viewfinder") }.tag(Page.scan)
+                ReorderView().tabItem { Label("Bestellen", systemImage: "cart") }.tag(Page.reorder).badge(session.lowItems)
+                SearchView().tabItem { Label("Suchen", systemImage: "magnifyingglass") }.tag(Page.search)
+            }
         }
-        .task(id: session.revision) { await session.attempt(session.loadPlaces) }
+    }
+}
+
+private extension View {
+    /// Leaves more room for long lists while scrolling.
+    @ViewBuilder
+    func minimizingTabBar() -> some View {
+        if #available(iOS 26, *) { tabBarMinimizeBehavior(.onScrollDown) } else { self }
     }
 }

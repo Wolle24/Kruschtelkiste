@@ -11,15 +11,21 @@ struct ScanView: View {
     @State private var allowed = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
     @State private var denied = false
     @State private var typed = ""
+    @State private var typing = false
     @State private var busy = false
     @State private var hint: String?
 
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 0) {
+            Group {
                 if !DataScannerViewController.isSupported {
-                    ContentUnavailableView("Dieses Gerät kann nicht scannen", systemImage: "qrcode.viewfinder",
-                                           description: Text("Tippe stattdessen den Kurzcode vom Etikett ein."))
+                    ContentUnavailableView {
+                        Label("Dieses Gerät kann nicht scannen", systemImage: "qrcode.viewfinder")
+                    } description: {
+                        Text("Tippe stattdessen den Kurzcode vom Etikett ein.")
+                    } actions: {
+                        Button("Kurzcode eingeben") { typing = true }.buttonStyle(.borderedProminent)
+                    }
                 } else if denied {
                     ContentUnavailableView {
                         Label("Kein Zugriff auf die Kamera", systemImage: "camera")
@@ -27,26 +33,27 @@ struct ScanView: View {
                         Link("Einstellungen öffnen", destination: URL(string: UIApplication.openSettingsURLString)!)
                     }
                 } else if allowed {
-                    Scanner(active: visible && path.isEmpty && phase == .active && !busy, found: open)
+                    Scanner(active: visible && path.isEmpty && phase == .active && !busy && !typing, found: open)
+                        .ignoresSafeArea()
                         .overlay(alignment: .bottom) {
-                            if let hint {
-                                Text(hint).padding(10).background(.regularMaterial, in: .rect(cornerRadius: 10)).padding()
-                            }
+                            Text(hint ?? "Halte die Kamera auf ein Etikett.")
+                                .font(.subheadline).padding(.horizontal, 16).padding(.vertical, 10)
+                                .background(.regularMaterial, in: .capsule).padding()
                         }
                 } else {
                     Color.clear
                 }
-                HStack {
-                    TextField("Kurzcode", text: $typed)
-                        .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit { open(typed) }
-                    Button("Öffnen") { open(typed) }.disabled(typed.isEmpty || busy)
-                }
-                .padding()
             }
             .navigationTitle("Scannen")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Kurzcode eingeben", systemImage: "keyboard") { typing = true } }
+            .alert("Kurzcode", isPresented: $typing) {
+                TextField("Kurzcode", text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Button("Abbrechen", role: .cancel) { typed = "" }
+                Button("Öffnen") { open(typed) }
+            } message: {
+                Text("Er steht auf dem Etikett unter dem Namen.")
+            }
             .routes()
         }
         .task(id: visible) {

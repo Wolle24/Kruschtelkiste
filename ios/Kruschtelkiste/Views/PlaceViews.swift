@@ -3,52 +3,65 @@ import SwiftUI
 struct PlacesView: View {
     @Environment(Session.self) private var session
     @State private var adding = false
+    @State private var settings = false
 
     var body: some View {
         NavigationStack {
             List(TreeRow.rows(session.places)) { row in
                 NavigationLink(value: Route.place(row.id)) {
-                    HStack {
-                        Text(row.place.name).padding(.leading, CGFloat(min(row.depth, 6)) * 18)
+                    HStack(spacing: 12) {
+                        Thumb(name: row.place.photo, symbol: row.depth == 0 ? "house" : "archivebox")
+                        Text(row.place.name).font(row.depth == 0 ? .headline : .body)
                         Spacer()
                         if row.place.items > 0 {
                             Text("\(row.place.items)").foregroundStyle(.secondary).accessibilityLabel("\(row.place.items) Artikel")
                         }
                     }
+                    .padding(.leading, CGFloat(min(row.depth, 5)) * 20)
                 }
             }
             .overlay {
                 if session.places.isEmpty {
-                    ContentUnavailableView("Noch kein Ort", systemImage: "archivebox",
-                                           description: Text("Lege zum Beispiel den Hobbyraum an."))
+                    ContentUnavailableView {
+                        Label("Noch kein Ort", systemImage: "archivebox")
+                    } description: {
+                        Text("Lege zum Beispiel den Hobbyraum an.")
+                    } actions: {
+                        Button("Ort anlegen") { adding = true }.buttonStyle(.borderedProminent)
+                    }
                 }
             }
-            .refreshable { await session.attempt(session.loadPlaces) }
+            .refreshable { await session.attempt(session.loadShared) }
             .navigationTitle("Orte")
-            .toolbar { Button("Ort anlegen", systemImage: "plus") { adding = true } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Einstellungen", systemImage: "gearshape") { settings = true } }
+                ToolbarItem(placement: .primaryAction) { Button("Ort anlegen", systemImage: "plus") { adding = true } }
+            }
             .routes()
         }
         .sheet(isPresented: $adding) { PlaceForm(parent: nil) }
+        .sheet(isPresented: $settings) { SettingsView() }
     }
 }
 
 struct PlaceView: View {
     @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
     let id: Int
 
     private enum Sheet: Identifiable {
-        case item, place, edit(Place)
+        case item, place, inventory, edit(Place)
         var id: String { String(describing: self) }
     }
     @State private var sheet: Sheet?
 
     var body: some View {
         Loaded { try await session.get("/locations/\(id)") as PlaceDetail } page: { page($0) }
-            .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .item: ItemForm(place: id)
                 case .place: PlaceForm(parent: id)
+                case .inventory: InventoryView(id: id)
                 case .edit(let place): PlaceForm(place: place)
                 }
             }
@@ -56,80 +69,116 @@ struct PlaceView: View {
 
     private func page(_ detail: PlaceDetail) -> some View {
         List {
-            if detail.path.count > 1 {
-                Text(Format.path(detail.path.dropLast())).font(.subheadline).foregroundStyle(.secondary)
+            HeroPhoto(name: detail.place.photo)
+            if detail.path.count > 1 || !detail.place.notes.isEmpty {
+                Section {
+                    if let parent = detail.path.dropLast().last {
+                        NavigationLink(value: Route.place(parent.id)) {
+                            Label(Format.path(detail.path.dropLast()), systemImage: "mappin.and.ellipse")
+                        }
+                    }
+                    if !detail.place.notes.isEmpty { Label(detail.place.notes, systemImage: "note.text") }
+                }
             }
-            Section("Inhalt") {
-                if detail.contents.isEmpty { Text("Hier liegt direkt nichts.").foregroundStyle(.secondary) }
-                ForEach(detail.contents) { content in
-                    HStack(spacing: 12) {
-                        NavigationLink(value: Route.item(content.id)) {
-                            HStack(spacing: 12) {
-                                Thumb(name: content.item.photo)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(content.item.name)
-                                    if content.item.low { LowBadge() }
+            if !detail.contents.isEmpty {
+                Section("Inhalt") {
+                    ForEach(detail.contents) { content in
+                        HStack(alignment: .top, spacing: 12) {
+                            Thumb(name: content.item.photo, symbol: "shippingbox")
+                            VStack(alignment: .leading, spacing: 8) {
+                                NavigationLink(value: Route.item(content.id)) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(content.item.name).font(.headline)
+                                        if content.item.low { LowBadge() }
+                                    }
                                 }
+                                StockControl(item: content.item, place: id, qty: content.qty)
                             }
                         }
-                        StockControl(item: content.item, place: id, qty: content.qty)
                     }
                 }
-                Button("Etwas hineinlegen", systemImage: "plus") { sheet = .item }
-                NavigationLink(value: Route.inventory(id)) { Label("Inventar", systemImage: "checklist") }
             }
-            Section("Orte darin") {
-                ForEach(detail.children) { child in
-                    NavigationLink(value: Route.place(child.id)) {
-                        HStack(spacing: 12) {
-                            Thumb(name: child.photo)
-                            Text(child.name)
+            if !detail.children.isEmpty {
+                Section("Orte darin") {
+                    ForEach(detail.children) { child in
+                        NavigationLink(value: Route.place(child.id)) {
+                            HStack(spacing: 12) {
+                                Thumb(name: child.photo, symbol: "archivebox")
+                                Text(child.name)
+                            }
                         }
                     }
                 }
-                Button("Ort darin anlegen", systemImage: "plus") { sheet = .place }
             }
-            AboutSection(name: detail.place.name, code: detail.place.code, photo: detail.place.photo,
-                         notes: detail.place.notes, url: "/locations/\(id)") { sheet = .edit(detail.place) }
+        }
+        .overlay {
+            if detail.contents.isEmpty && detail.children.isEmpty && detail.place.photo.isEmpty {
+                ContentUnavailableView {
+                    Label("Noch leer", systemImage: "archivebox")
+                } actions: {
+                    Button("Etwas hineinlegen") { sheet = .item }.buttonStyle(.borderedProminent)
+                }
+            }
         }
         .navigationTitle(detail.place.name)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Menu("Hinzufügen", systemImage: "plus") {
+                    Button("Etwas hineinlegen", systemImage: "shippingbox") { sheet = .item }
+                    Button("Ort darin anlegen", systemImage: "archivebox") { sheet = .place }
+                }
+                ActionsMenu(name: detail.place.name, code: detail.place.code, photo: detail.place.photo, url: "/locations/\(id)",
+                            edit: { sheet = .edit(detail.place) }, leave: { dismiss() }) {
+                    Button("Inventar", systemImage: "checklist") { sheet = .inventory }
+                }
+            }
+        }
     }
 }
 
-/// Notes, photo, label, editing and deleting are the same for places and items.
-struct AboutSection: View {
+/// Label, photo, editing and deleting are the same for places and items.
+struct ActionsMenu<Extra: View>: View {
     @Environment(Session.self) private var session
-    @Environment(\.dismiss) private var dismiss
     let name: String
     let code: String
     let photo: String
-    let notes: String
     let url: String
     let edit: () -> Void
+    let leave: () -> Void
+    @ViewBuilder let extra: Extra
+
+    @State private var printing = false
     @State private var deleting = false
+    @State private var source: PhotoSource?
 
     var body: some View {
-        Section("Details") {
-            if !notes.isEmpty { Text(notes) }
-            PhotoEditor(photo: photo, url: url)
-            NavigationLink(value: Route.label(code: code, name: name)) {
-                LabeledContent { Text(code).monospaced() } label: { Label("Etikett drucken", systemImage: "printer") }
-            }
-            Button("Bearbeiten", systemImage: "pencil", action: edit)
-            Button("Löschen", systemImage: "trash", role: .destructive) { deleting = true }
-                .foregroundStyle(.red)
-                .confirmationDialog("„\(name)“ löschen?", isPresented: $deleting, titleVisibility: .visible) {
-                    Button("Löschen", role: .destructive) {
-                        Task {
-                            await session.attempt {
-                                // Leave first: this page would otherwise try to load what is gone.
-                                try await session.send("DELETE", url)
-                                dismiss()
-                            }
-                        }
-                    }
+        Menu("Aktionen", systemImage: "ellipsis") {
+            extra
+            Button("Etikett drucken", systemImage: "printer") { printing = true }
+            Section {
+                PhotoButtons(source: $source)
+                if !photo.isEmpty {
+                    Button("Foto löschen", systemImage: "photo.badge.minus", role: .destructive) { save(nil) }
                 }
+            }
+            Section("Kurzcode \(code)") {
+                Button("Bearbeiten", systemImage: "pencil", action: edit)
+                Button("Löschen", systemImage: "trash", role: .destructive) { deleting = true }
+            }
         }
+        .sheet(isPresented: $printing) { NavigationStack { LabelView(code: code, name: name) } }
+        .photoSource($source, picked: save)
+        .confirmationDialog("„\(name)“ löschen?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) {
+                // Leaves first: the page would otherwise try to load what is gone.
+                leave()
+                Task { await session.attempt { try await session.send("DELETE", url) } }
+            }
+        }
+    }
+
+    private func save(_ image: UIImage?) {
+        Task { await session.attempt { try await session.setPhoto(image, at: url) } }
     }
 }
 
@@ -163,6 +212,7 @@ struct PlaceForm: View {
     }
 }
 
+/// Counting what is in a place. Shown in a sheet, because it is saved or dropped as a whole.
 struct InventoryView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -188,6 +238,11 @@ struct InventoryView: View {
     private var valid: Bool { rows?.allSatisfy { $0.qty != nil } ?? false }
 
     var body: some View {
+        NavigationStack { list }
+            .interactiveDismissDisabled(rows?.contains(where: \.checked) ?? false)
+    }
+
+    private var list: some View {
         List {
             Section {
                 if rows?.isEmpty == true { Text("Laut Liste ist hier nichts. Füge hinzu, was du findest.").foregroundStyle(.secondary) }
@@ -218,11 +273,14 @@ struct InventoryView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Speichern") { if open > 0 { confirming = true } else { save() } }
-                .disabled(busy || !valid || rows?.allSatisfy { !$0.checked } ?? true)
-                .confirmationDialog("\(open) Artikel sind noch nicht geprüft.", isPresented: $confirming, titleVisibility: .visible) {
-                    Button("Trotzdem speichern") { save() }
-                }
+            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Speichern") { if open > 0 { confirming = true } else { save() } }
+                    .disabled(busy || !valid || rows?.allSatisfy { !$0.checked } ?? true)
+                    .confirmationDialog("\(open) Artikel sind noch nicht geprüft.", isPresented: $confirming, titleVisibility: .visible) {
+                        Button("Trotzdem speichern") { save() }
+                    }
+            }
         }
         .task {
             // Loaded once only, so a change elsewhere does not wipe out what was counted.
@@ -256,7 +314,10 @@ struct InventoryView: View {
             Button {
                 row.wrappedValue.checked.toggle()
             } label: {
-                Label(item.name, systemImage: row.wrappedValue.checked ? "checkmark.circle.fill" : "circle").foregroundStyle(.primary)
+                HStack(spacing: 12) {
+                    Image(systemName: row.wrappedValue.checked ? "checkmark.circle.fill" : "circle").font(.title2)
+                    Text(item.name).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+                }
             }
             .accessibilityAddTraits(row.wrappedValue.checked ? .isSelected : [])
             Spacer()

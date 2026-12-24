@@ -1,11 +1,12 @@
 import PDFKit
 import SwiftUI
 
-/// Prints labels for one place or item over AirPrint.
+/// Prints labels for one place or item over AirPrint. Shown in a sheet.
 struct LabelView: View {
     @Environment(Session.self) private var session
     let code: String
     let name: String
+    @Environment(\.dismiss) private var dismiss
 
     @AppStorage("labelFormat") private var format = ""
     @State private var copies = 1
@@ -18,6 +19,7 @@ struct LabelView: View {
         Loaded { try await session.get("/labels") as LabelSettings } page: { page($0) }
             .navigationTitle("Etikett")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Fertig") { dismiss() } }
     }
 
     @ViewBuilder
