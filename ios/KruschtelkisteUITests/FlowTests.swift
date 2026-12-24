@@ -110,7 +110,7 @@ final class FlowTests: XCTestCase {
         see(app.staticTexts["Keller"])
         app.staticTexts["Keller"].firstMatch.tap()
         see(app.navigationBars["Keller"])
-        see(app.buttons["Hinzufügen"]).tap()
+        // An empty place offers this in the middle of the page.
         see(app.buttons["Etwas hineinlegen"]).tap()
         type("Schrauben", into: app.textFields["Name, z. B. Bremsbeläge"])
         app.swipeUp()
