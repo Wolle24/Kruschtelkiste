@@ -7,7 +7,7 @@ struct ScanView: View {
     @Environment(\.scenePhase) private var phase
     let visible: Bool
 
-    @State private var path: [Route] = []
+    @State private var path = NavigationPath()
     @State private var allowed = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
     @State private var denied = false
     @State private var typed = ""
@@ -75,7 +75,7 @@ struct ScanView: View {
         hint = nil
         Task {
             await session.attempt {
-                path = [try await session.resolve(code)]
+                path = NavigationPath([try await session.resolve(code)])
                 typed = ""
             }
             busy = false
