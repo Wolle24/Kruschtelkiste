@@ -33,11 +33,11 @@ struct PlacesView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List(TreeRow.rows(session.places, open: open)) { row in
-                HStack(spacing: 4) {
-                    arrow(row)
-                    NavigationLink(value: Route.place(row.id)) {
+        Columns(empty: "Wähle links einen Ort", symbol: "archivebox") { selection in
+            List(TreeRow.rows(session.places, open: open), selection: selection) { row in
+                NavigationLink(value: Step(.place(row.id))) {
+                    HStack(spacing: 4) {
+                        arrow(row)
                         HStack(spacing: 12) {
                             Thumb(name: row.place.photo, symbol: row.depth == 0 ? "house" : "archivebox")
                             Text(row.place.name).font(row.depth == 0 ? .headline : .body)
@@ -47,9 +47,10 @@ struct PlacesView: View {
                             }
                         }
                     }
+                    .padding(.leading, CGFloat(min(row.depth, 5)) * 20)
                 }
-                .padding(.leading, CGFloat(min(row.depth, 5)) * 20)
             }
+            .listStyle(.insetGrouped)
             .overlay {
                 if session.places.isEmpty {
                     ContentUnavailableView {
@@ -67,7 +68,6 @@ struct PlacesView: View {
                 ToolbarItem(placement: .topBarLeading) { Button("Einstellungen", systemImage: "gearshape") { settings = true } }
                 ToolbarItem(placement: .primaryAction) { Button("Ort anlegen", systemImage: "plus") { adding = true } }
             }
-            .routes()
         }
         .sheet(isPresented: $adding) { PlaceForm(parent: nil) }
         .sheet(isPresented: $settings) { SettingsView() }
@@ -77,6 +77,7 @@ struct PlacesView: View {
 struct PlaceView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeColumn) private var closeColumn
     let id: Int
 
     private enum Sheet: Identifiable {
@@ -142,6 +143,7 @@ struct PlaceView: View {
                 }
             }
         }
+        .readableWidth()
         .overlay {
             if detail.contents.isEmpty && detail.children.isEmpty && detail.place.photo.isEmpty {
                 ContentUnavailableView {
@@ -159,7 +161,7 @@ struct PlaceView: View {
                     Button("Ort darin anlegen", systemImage: "archivebox") { sheet = .place }
                 }
                 ActionsMenu(name: detail.place.name, code: detail.place.code, photo: detail.place.photo, url: "/locations/\(id)",
-                            edit: { sheet = .edit(detail.place) }, leave: { dismiss() }) {
+                            edit: { sheet = .edit(detail.place) }, leave: { if let closeColumn { closeColumn() } else { dismiss() } }) {
                     Button("Inventar", systemImage: "checklist") { sheet = .inventory }
                 }
             }
@@ -247,6 +249,7 @@ struct PlaceForm: View {
 struct InventoryView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeColumn) private var closeColumn
     let id: Int
 
     private struct Row: Identifiable {

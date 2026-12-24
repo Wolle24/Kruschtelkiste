@@ -83,12 +83,13 @@ struct Thumb: View {
 struct HeroPhoto: View {
     let name: String
     var height: CGFloat = 220
+    @Environment(\.horizontalSizeClass) private var width
     @State private var large = false
 
     var body: some View {
         if !name.isEmpty {
             Button { large = true } label: {
-                Color.clear.frame(height: height).overlay { Photo(name: name) }.clipShape(.rect(cornerRadius: 24))
+                Color.clear.frame(height: width == .regular ? 280 : height).overlay { Photo(name: name) }.clipShape(.rect(cornerRadius: 24))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Foto vergrößern")
@@ -241,22 +242,6 @@ struct PlacePicker: View {
             ForEach(TreeRow.rows(session.places, without: without)) { Text($0.path).tag(Int?.some($0.id)) }
         }
         .pickerStyle(.navigationLink)
-    }
-}
-
-/// Adds the pages that every tab can open.
-extension View {
-    func routes() -> some View {
-        navigationDestination(for: Route.self) { target($0) }
-            .navigationDestination(for: Step.self) { target($0.route) }
-    }
-
-    @ViewBuilder
-    private func target(_ route: Route) -> some View {
-        switch route {
-        case .place(let id): PlaceView(id: id)
-        case .item(let id): ItemView(id: id)
-        }
     }
 }
 

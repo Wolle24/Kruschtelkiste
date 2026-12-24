@@ -154,11 +154,21 @@ enum Route: Hashable {
     case item(Int)
 }
 
-/// A link on a page that can itself lie on the way to its target. SwiftUI marks every link whose value
-/// is already on the way as selected; the id of the page keeps the values apart.
+/// One page on the way through the app. SwiftUI marks every link whose value is already on the way as
+/// selected. A page can link to one that lies before it, so the id of the page keeps the values apart.
 struct Step: Hashable {
     let route: Route
     let page: UUID
+
+    private static let start = UUID()
+
+    init(route: Route, page: UUID) {
+        self.route = route
+        self.page = page
+    }
+
+    /// A step from one of the lists where everything starts.
+    init(_ route: Route) { self.init(route: route, page: Step.start) }
 }
 
 struct Tag: Decodable {

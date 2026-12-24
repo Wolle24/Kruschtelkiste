@@ -1,0 +1,55 @@
+import XCTest
+
+/// The two columns on iPad.
+final class PadTests: AppTest {
+    override func setUpWithError() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+    }
+
+    override func tearDown() { XCUIDevice.shared.orientation = .portrait }
+
+    func testColumns() {
+        signIn()
+        see(app.staticTexts["Wähle links einen Ort"])
+        see(app.buttons["Orte in Hobbyraum"]).tap()
+        see(app.staticTexts["Box 1"]).tap()
+        see(app.steppers["Menge von Bremsbeläge"])
+        XCTAssertTrue(app.staticTexts["Hobbyraum"].firstMatch.isHittable)
+        shot("1 Box hoch")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        shot("2 Box quer")
+        // The item opens on the right, the places stay on the left.
+        app.staticTexts["Bremsbeläge"].firstMatch.tap()
+        see(app.staticTexts["Hier liegt es"])
+        XCTAssertTrue(app.buttons["Orte in Hobbyraum"].isHittable)
+        shot("3 Artikel quer")
+        // Another place on the left replaces everything on the right.
+        app.staticTexts["Hobbyraum"].firstMatch.tap()
+        see(app.staticTexts["Orte darin"])
+        XCTAssertFalse(app.staticTexts["Hier liegt es"].exists)
+
+        app.buttons["Ort anlegen"].tap()
+        type("Keller", into: app.textFields["Name, z. B. Box 1"])
+        app.buttons["Speichern"].tap()
+        see(app.staticTexts["Keller"]).tap()
+        see(app.buttons["Etwas hineinlegen"])
+        app.buttons["Aktionen"].tap()
+        see(app.buttons["Löschen"]).tap()
+        sleep(1)
+        shot("4 Löschen")
+        app.buttons.matching(identifier: "Löschen").allElementsBoundByIndex.last?.tap()
+        // The page of the deleted place closes.
+        see(app.staticTexts["Wähle links einen Ort"])
+        XCTAssertTrue(app.staticTexts["Keller"].waitForNonExistence(timeout: 10))
+
+        app.buttons["Suchen"].firstMatch.tap()
+        see(app.staticTexts["Mini-Drohne"]).tap()
+        see(app.staticTexts["Hier liegt es"])
+        shot("5 Suche quer")
+        app.buttons["Bestellen"].firstMatch.tap()
+        see(app.staticTexts["Alles da"])
+        shot("6 Bestellen quer")
+    }
+}

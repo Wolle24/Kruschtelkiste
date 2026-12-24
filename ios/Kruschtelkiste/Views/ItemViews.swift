@@ -3,6 +3,7 @@ import SwiftUI
 struct ItemView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeColumn) private var closeColumn
     let id: Int
 
     private enum Sheet: Identifiable {
@@ -95,11 +96,12 @@ struct ItemView: View {
                 }
             }
         }
+        .readableWidth()
         .navigationTitle(item.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ActionsMenu(name: item.name, code: item.code, photo: item.photo, url: "/items/\(id)",
-                            edit: { sheet = .edit(item) }, leave: { dismiss() }) {}
+                            edit: { sheet = .edit(item) }, leave: { if let closeColumn { closeColumn() } else { dismiss() } }) {}
             }
         }
     }

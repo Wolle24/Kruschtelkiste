@@ -52,7 +52,8 @@ struct MainView: View {
                 Tab("Bestellen", systemImage: "cart", value: Page.reorder) { ReorderView() }.badge(session.lowItems)
                 Tab(value: Page.search, role: .search) { SearchView() }
             }
-            .tabViewStyle(.sidebarAdaptable)
+            // On iPad the lists have a column of their own; a second one for the tabs would be too much.
+            .tabViewStyle(.tabBarOnly)
         } else {
             TabView(selection: $tab) {
                 PlacesView().tabItem { Label("Orte", systemImage: "archivebox") }.tag(Page.places)

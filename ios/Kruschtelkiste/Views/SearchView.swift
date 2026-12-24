@@ -42,8 +42,8 @@ struct SearchView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        Columns(empty: "Wähle links einen Artikel", symbol: "shippingbox") { selection in
+            List(selection: selection) {
                 if !chips.isEmpty {
                     Section { tagBar }
                         .listRowBackground(Color.clear)
@@ -52,7 +52,7 @@ struct SearchView: View {
                 if !places.isEmpty {
                     Section("Orte") {
                         ForEach(places) { row in
-                            NavigationLink(value: Route.place(row.id)) {
+                            NavigationLink(value: Step(.place(row.id))) {
                                 HStack(spacing: 12) {
                                     Thumb(name: row.place.photo, symbol: "archivebox")
                                     Text(row.path)
@@ -64,11 +64,12 @@ struct SearchView: View {
                 if let items, !items.isEmpty {
                     Section("Artikel") {
                         ForEach(items) { found in
-                            NavigationLink(value: Route.item(found.id)) { ItemRow(found: found) }
+                            NavigationLink(value: Step(.item(found.id))) { ItemRow(found: found) }
                         }
                     }
                 }
             }
+            .listStyle(.insetGrouped)
             .overlay {
                 if items == nil {
                     ProgressView()
@@ -86,7 +87,6 @@ struct SearchView: View {
             .searchable(text: $query, prompt: "Name, Schlagwort oder Kurzcode")
             .navigationTitle("Suche")
             .toolbar { Button("Artikel anlegen", systemImage: "plus") { adding = true } }
-            .routes()
         }
         .task(id: Search(query: query, tags: chosen, revision: session.revision)) {
             // Waits for a pause in typing; a new letter cancels this task.
@@ -105,10 +105,10 @@ struct ReorderView: View {
     @Environment(Session.self) private var session
 
     var body: some View {
-        NavigationStack {
+        Columns(empty: "Wähle links einen Artikel", symbol: "shippingbox") { selection in
             Loaded { try await session.get("/reorder") as [FoundItem] } page: { items in
-                List(items) { found in
-                    NavigationLink(value: Route.item(found.id)) {
+                List(items, selection: selection) { found in
+                    NavigationLink(value: Step(.item(found.id))) {
                         HStack(spacing: 12) {
                             Thumb(name: found.item.photo, symbol: "shippingbox")
                             VStack(alignment: .leading, spacing: 2) {
@@ -118,6 +118,7 @@ struct ReorderView: View {
                         }
                     }
                 }
+                .listStyle(.insetGrouped)
                 .overlay {
                     if items.isEmpty {
                         ContentUnavailableView("Alles da", systemImage: "checkmark.circle",
@@ -131,7 +132,6 @@ struct ReorderView: View {
                 }
             }
             .navigationTitle("Nachbestellen")
-            .routes()
         }
     }
 }

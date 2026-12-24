@@ -1,0 +1,51 @@
+import XCTest
+
+/// Runs against a real server; the CI workflow starts one and fills it with a few things.
+class AppTest: XCTestCase {
+    var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launch()
+    }
+
+    func shot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @discardableResult
+    func see(_ element: XCUIElement, _ line: UInt = #line) -> XCUIElement {
+        let there = element.waitForExistence(timeout: 20)
+        if !there { shot("Fehler") }
+        XCTAssertTrue(there, "\(element) fehlt in\n\(app.debugDescription)", line: line)
+        return element
+    }
+
+    func type(_ text: String, into element: XCUIElement) {
+        see(element).tap()
+        element.typeText(text)
+    }
+
+    func signIn() {
+        type("http://localhost:8080", into: app.textFields["Adresse, z. B. lager.example.de"])
+        type("test", into: app.textFields["Name"])
+        type("ein gutes Passwort", into: app.secureTextFields["Passwort"])
+        app.buttons["Anmelden"].tap()
+        // iOS offers to save the password; the language of the sheet is that of the simulator.
+        let notNow = app.buttons.matching(NSPredicate(format: "label IN {'Not Now', 'Jetzt nicht'}")).firstMatch
+        if notNow.waitForExistence(timeout: 10) {
+            // Taps are lost while the sheet slides in or away.
+            for _ in 1...4 where notNow.exists {
+                sleep(1)
+                if notNow.isHittable { notNow.tap() }
+                _ = notNow.waitForNonExistence(timeout: 3)
+            }
+            XCTAssertFalse(notNow.exists)
+            sleep(1)
+        }
+    }
+}

@@ -5,10 +5,16 @@ on:
     branches: [main]
     paths: ["ios/**", "!ios/**.md", ".github/workflows/ios.yml"]
   workflow_dispatch:
+    inputs:
+      device:
+        description: Simulator, by the start of its name
+        default: iPhone
+        type: choice
+        options: [iPhone, iPad Air]
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ inputs.device }}
   cancel-in-progress: true
 jobs:
   test:
@@ -22,9 +28,11 @@ jobs:
           cache-dependency-path: server/go.sum
       - name: Build the app and start a server
         working-directory: ios
+        env:
+          KIND: ${{ inputs.device || 'iPhone' }}
         run: |
           set -o pipefail
-          DEVICE=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          DEVICE=$(xcrun simctl list devices available -j | jq -r --arg kind "$KIND" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($kind))] | last | .udid')
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE" &
           # The server is ready long before the app is built.
