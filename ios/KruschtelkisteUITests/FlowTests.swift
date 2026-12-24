@@ -63,7 +63,9 @@ final class FlowTests: AppTest {
         shot("9 Etikett")
         app.buttons["Fertig"].tap()
 
-        app.tabBars.buttons["Bestellen"].tap()
+        // The tab bar is small after scrolling down.
+        app.swipeDown()
+        see(app.tabBars.buttons["Bestellen"]).tap()
         see(app.staticTexts["Alles da"])
         app.tabBars.buttons["Orte"].tap()
         see(app.buttons["Ort anlegen"]).tap()

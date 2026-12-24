@@ -59,6 +59,16 @@ struct Photo: View {
     }
 }
 
+/// The accent color, or white in a selected row that is filled with the accent color itself.
+struct RowTint: ShapeStyle {
+    var opacity = 1.0
+
+    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        environment.backgroundProminence == .increased
+            ? AnyShapeStyle(.white.opacity(opacity)) : AnyShapeStyle(.tint.opacity(opacity))
+    }
+}
+
 struct Thumb: View {
     let name: String
     let symbol: String
@@ -66,9 +76,9 @@ struct Thumb: View {
     var body: some View {
         Group {
             if name.isEmpty {
-                Image(systemName: symbol).font(.title3).foregroundStyle(.tint)
+                Image(systemName: symbol).font(.title3).foregroundStyle(RowTint())
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.tint.opacity(0.12))
+                    .background(RowTint(opacity: 0.12))
                     .accessibilityHidden(true)
             } else {
                 Photo(name: name)

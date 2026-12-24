@@ -37,6 +37,7 @@ final class PadTests: AppTest {
         app.buttons["Orte in Hobbyraum"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .withOffset(CGVector(dx: 110, dy: 0)).tap()
         see(app.staticTexts["Orte darin"])
+        shot("3b Ort ohne Foto quer")
         XCTAssertFalse(app.staticTexts["Hier liegt es"].exists)
 
         app.buttons["Ort anlegen"].tap()
