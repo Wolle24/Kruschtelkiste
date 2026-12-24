@@ -13,8 +13,11 @@ final class TurnTests: AppTest {
         app.launchArguments.append("-ohne-kamera")
         app.launch()
         if app.textFields["Adresse, z. B. lager.example.de"].waitForExistence(timeout: 5) { signIn() }
-        see(app.tabBars.buttons["Suchen"]).tap()
-        see(app.buttons["Artikel anlegen"]).tap()
+        // From the page of a place: such pages are what a change between one and two columns builds anew.
+        see(app.staticTexts["Hobbyraum"].firstMatch).tap()
+        see(app.navigationBars["Hobbyraum"])
+        see(app.buttons["Hinzufügen"]).tap()
+        see(app.buttons["Etwas hineinlegen"]).tap()
         let name = app.textFields["Name, z. B. Bremsbeläge"]
         type("Drehteil\n", into: name)
         see(app.buttons["Foto aufnehmen"]).tap()
@@ -25,7 +28,7 @@ final class TurnTests: AppTest {
         if allow.waitForExistence(timeout: 3) { allow.tap() }
         for side in [UIDeviceOrientation.landscapeLeft, .portrait, .landscapeRight] {
             XCUIDevice.shared.orientation = side
-            sleep(2)
+            sleep(3)
             shot("Kamera \(side.rawValue)")
             XCTAssertTrue(close.exists, "Die Kamera hat sich beim Drehen geschlossen")
         }
