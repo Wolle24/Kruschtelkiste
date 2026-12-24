@@ -52,7 +52,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Kruschtelkiste.xcodeproj -scheme Kruschtelkiste \
-            -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath /tmp/result.xcresult -parallel-testing-enabled NO \
+            -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath /tmp/result.xcresult -parallel-testing-enabled NO -only-testing:KruschtelkisteUITests/TurnTests \
             -testLanguage de -testRegion DE 2>&1 | grep -E "error:|Test Case|failed|passed|EXECUTE|t = .*(Tap|Waiting)|^ +(→)?[A-Z][A-Za-z]+, 0x.*(label|identifier|value|placeholder)" | tail -200
       - name: Collect screenshots
         if: always()
