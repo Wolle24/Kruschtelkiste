@@ -34,7 +34,7 @@ struct Item: Codable, Hashable, Identifiable {
 }
 
 /// One item inside a place. The server sends the item's fields and the quantity side by side.
-struct Content: Decodable, Hashable, Identifiable {
+struct StoredItem: Decodable, Hashable, Identifiable {
     let item: Item
     let qty: Double
     var id: Int { item.id }
@@ -51,7 +51,7 @@ struct PlaceDetail: Decodable {
     let place: Place
     let path: [Ref]
     let children: [Place]
-    let contents: [Content]
+    let contents: [StoredItem]
 
     private enum Keys: String, CodingKey { case path, children, contents }
 
@@ -60,7 +60,7 @@ struct PlaceDetail: Decodable {
         let c = try decoder.container(keyedBy: Keys.self)
         path = try c.decode([Ref].self, forKey: .path)
         children = try c.decode([Place].self, forKey: .children)
-        contents = try c.decode([Content].self, forKey: .contents)
+        contents = try c.decode([StoredItem].self, forKey: .contents)
     }
 }
 
