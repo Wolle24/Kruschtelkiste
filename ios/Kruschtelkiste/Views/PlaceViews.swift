@@ -20,6 +20,7 @@ struct PlacesView: View {
             Button { toggle(row.id) } label: {
                 Image(systemName: "chevron.right")
                     .font(.footnote.bold())
+                    .foregroundStyle(RowTint())
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .frame(width: 28, height: 44)
                     .contentShape(.rect)
