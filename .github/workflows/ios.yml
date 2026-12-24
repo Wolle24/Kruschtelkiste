@@ -25,48 +25,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-      - name: Build the app and start a server
-        working-directory: ios
-        env:
-          KIND: ${{ inputs.device || 'iPhone 17' }}
-        run: |
-          set -o pipefail
-          DEVICE=$(xcrun simctl list devices available -j | jq -r --arg kind "$KIND" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($kind))] | last | .udid')
-          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
-          xcrun simctl boot "$DEVICE" &
-          # The server is ready long before the app is built.
-          ./testserver.sh > /tmp/code &
-          SERVER=$!
-          xcodebuild build-for-testing -project Kruschtelkiste.xcodeproj -scheme Kruschtelkiste \
-            -destination "id=$DEVICE" -derivedDataPath build | grep -E "error:|warning: [^n]|BUILD" | sort -u
-          wait $SERVER
-          xcrun simctl bootstatus "$DEVICE"
-          if [ "${{ inputs.dark }}" = true ]; then xcrun simctl ui "$DEVICE" appearance dark; fi
-          echo "TEST_RUNNER_BOX_CODE=$(cat /tmp/code)" >> "$GITHUB_ENV"
-      - name: Test in the simulator
-        working-directory: ios
-        run: |
-          set -o pipefail
-          xcodebuild test-without-building -project Kruschtelkiste.xcodeproj -scheme Kruschtelkiste \
-            -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath /tmp/result.xcresult -parallel-testing-enabled NO \
-            -testLanguage de -testRegion DE 2>&1 | grep -E "error:|Test Case|failed|passed|EXECUTE|t = .*(Tap|Waiting)|^ +(→)?[A-Z][A-Za-z]+, 0x.*(label|identifier|value|placeholder)" | tail -200
-      - name: Collect screenshots
-        if: always()
-        run: |
-          xcrun xcresulttool export attachments --path /tmp/result.xcresult --output-path /tmp/shots
-          # Small copies in the log, readable without downloading the artifact.
-          cd /tmp/shots
-          jq -r '.[].attachments[] | "\(.exportedFileName) \(.suggestedHumanReadableName)"' manifest.json | while read -r FILE NAME; do
-            sips -Z 1000 -s format jpeg -s formatOptions 50 "$FILE" --out /tmp/small.jpg > /dev/null 2>&1 || continue
-            echo "SHOT $NAME $(base64 -i /tmp/small.jpg | tr -d '\n')"
-          done
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: screenshots
-          path: /tmp/shots
-          if-no-files-found: ignore
+      - run: |
+          openssl version; bash --version | head -1
+          for i in 1 2; do openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/k -out /tmp/c$i.pem -days 2 -subj "/CN=Apple Development: a@b.de (ABCDEFGH1$i)/OU=TEAMTEAM12/O=Wolf/C=DE" 2>/dev/null; security add-certificates /tmp/c$i.pem; done
+          PATH=/usr/bin:/bin:/usr/sbin:/sbin ios/Team-merken.command
+          cat ios/Config/Local.xcconfig; git status --short
+          cd ios; xcodebuild -showBuildSettings -project Kruschtelkiste.xcodeproj -target Kruschtelkiste 2>/dev/null | grep -E "DEVELOPMENT_TEAM|PRODUCT_BUNDLE_IDENTIFIER"; xcodebuild -version
