@@ -80,6 +80,9 @@ final class FlowTests: XCTestCase {
         app.buttons["Speichern"].tap()
         see(app.buttons["Trotzdem speichern"]).tap()
         see(app.buttons["6 Paar"])
+        // The page behind is visible before the sheet is gone.
+        XCTAssertTrue(app.navigationBars["Inventar"].waitForNonExistence(timeout: 10))
+        sleep(1)
 
         app.staticTexts["Bremsbeläge"].firstMatch.tap()
         see(app.navigationBars["Bremsbeläge"])
