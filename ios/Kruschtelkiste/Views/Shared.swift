@@ -2,7 +2,16 @@ import SwiftUI
 
 extension EnvironmentValues {
     /// Loads the surrounding page again and returns when it shows the new state.
-    @Entry var reload: () async -> Void = {}
+    @Entry var reload = Reload(page: nil) {}
+}
+
+/// Functions can't be compared, so the page they belong to is. Views below are then only drawn again for another page.
+struct Reload: Equatable {
+    let page: UUID?
+    let run: () async -> Void
+
+    static func == (a: Reload, b: Reload) -> Bool { a.page == b.page }
+    func callAsFunction() async { await run() }
 }
 
 /// Loads a value when the page appears and again after every change.
@@ -13,11 +22,12 @@ struct Loaded<Value, Page: View>: View {
 
     @State private var value: Value?
     @State private var problem: String?
+    @State private var id = UUID()
 
     var body: some View {
         Group {
             if let value {
-                page(value).refreshable { await reload() }.environment(\.reload, reload)
+                page(value).refreshable { await reload() }.environment(\.reload, Reload(page: id, run: reload))
             } else if let problem {
                 ContentUnavailableView {
                     Label("Nicht geladen", systemImage: "exclamationmark.triangle")

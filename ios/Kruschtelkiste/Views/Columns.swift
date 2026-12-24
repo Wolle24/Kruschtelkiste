@@ -2,7 +2,16 @@ import SwiftUI
 
 extension EnvironmentValues {
     /// Closes a page that stands next to its list, where there is nothing to go back to.
-    @Entry var closeColumn: (() -> Void)?
+    @Entry var closeColumn: CloseColumn?
+}
+
+/// Compared by its page, like `Reload`.
+struct CloseColumn: Equatable {
+    let page: Step
+    let run: () -> Void
+
+    static func == (a: CloseColumn, b: CloseColumn) -> Bool { a.page == b.page }
+    func callAsFunction() { run() }
 }
 
 /// A list and the pages it opens: one after the other on iPhone, side by side on iPad.
@@ -26,14 +35,15 @@ struct Columns<Sidebar: View>: View {
     }
 
     var body: some View {
-        if width == .regular {
+        // Large iPhones count as wide when turned sideways. Changing the layout then would close open forms and the camera.
+        if width == .regular && UIDevice.current.userInterfaceIdiom == .pad {
             NavigationSplitView {
                 sidebar(selection).ignoresSafeArea(.keyboard).navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 420)
             } detail: {
                 NavigationStack(path: further) {
                     Group {
                         if let step = path.first {
-                            RoutePage(route: step.route).id(step).environment(\.closeColumn) { path = [] }
+                            RoutePage(route: step.route).id(step).environment(\.closeColumn, CloseColumn(page: step) { path = [] })
                         } else {
                             ContentUnavailableView(empty, systemImage: symbol).pageBackground()
                         }

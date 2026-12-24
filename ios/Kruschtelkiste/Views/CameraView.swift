@@ -11,7 +11,8 @@ struct CameraView: View {
     @State private var denied = false
     @State private var zoomStart: CGFloat?
 
-    static var isAvailable: Bool { AVCaptureDevice.default(for: .video) != nil }
+    /// The simulator has no camera. The tests open the screen there anyway, to turn the device.
+    static var isAvailable: Bool { AVCaptureDevice.default(for: .video) != nil || CommandLine.arguments.contains("-ohne-kamera") }
 
     var body: some View {
         ZStack {
@@ -47,6 +48,7 @@ struct CameraView: View {
             Button(photo == nil ? "Abbrechen" : "Wiederholen") {
                 if photo == nil { dismiss() } else { photo = nil; camera.start() }
             }
+            .accessibilityIdentifier("Kamera schließen")
             .frame(maxWidth: .infinity, alignment: .leading)
             if photo == nil {
                 Button {

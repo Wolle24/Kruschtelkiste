@@ -10,7 +10,7 @@ on:
         description: Simulator, by the start of its name
         default: iPhone 17
         type: choice
-        options: [iPhone 17, iPad Air]
+        options: [iPhone 17, iPhone 18 Pro Max, iPad Air]
       dark:
         description: Dark look
         type: boolean
