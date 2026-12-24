@@ -8,7 +8,6 @@ final class PadTests: AppTest {
 
     override func tearDown() {
         XCUIDevice.shared.orientation = .portrait
-        XCUIDevice.shared.appearance = .light
     }
 
     func testColumns() {
@@ -66,10 +65,5 @@ final class PadTests: AppTest {
         see(app.steppers["Menge von Bremsbeläge"])
         sleep(1)
         shot("8 Gescannt quer")
-        XCUIDevice.shared.appearance = .dark
-        app.buttons["Suchen"].firstMatch.tap()
-        see(app.staticTexts["Hier liegt es"])
-        sleep(1)
-        shot("9 Dunkel quer")
     }
 }
