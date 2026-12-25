@@ -9,6 +9,8 @@ final class Session {
     private(set) var places: [Place] = []
     /// How many items are running low.
     private(set) var lowItems = 0
+    /// How many items still need a name.
+    private(set) var unnamed = 0
     /// Goes up with every change, so open pages know when to load again.
     private(set) var revision = 0
     /// Shown as an alert.
@@ -55,6 +57,7 @@ final class Session {
         old.token = ""
         places = []
         lowItems = 0
+        unnamed = 0
         photos.removeAllObjects()
         Task { await files.clear() }
         keep(old)
@@ -90,6 +93,13 @@ final class Session {
         revision += 1
     }
 
+    /// Sends something and returns the answer.
+    func post<T: Decodable>(_ path: String, _ body: some Encodable) async throws -> T {
+        let data = try await request("POST", path, body: Server.encode(body))
+        revision += 1
+        return try Server.decoder.decode(T.self, from: data)
+    }
+
     private struct Created: Decodable { let id: Int }
 
     /// Creates something and returns its id.
@@ -103,6 +113,9 @@ final class Session {
         places = try await get("/locations")
         let low: [FoundItem] = try await get("/reorder")
         lowItems = low.count
+        // An older server ignores the filter and sends everything.
+        let open: [FoundItem] = try await get("/items", query: ["unnamed": "1"])
+        unnamed = open.filter { $0.item.unnamed == true }.count
     }
 
     /// Runs an action for a button and shows what went wrong.

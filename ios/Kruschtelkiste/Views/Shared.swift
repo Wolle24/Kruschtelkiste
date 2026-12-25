@@ -244,7 +244,10 @@ struct StockControl: View {
         pause?.cancel()
         steps = sent
         Task {
-            await session.attempt { try await session.send("POST", "/items/\(item.id)/stock", Total(locationId: place, qty: value)) }
+            await session.attempt {
+                try await session.send("POST", "/items/\(item.id)/stock", Total(locationId: place, qty: value))
+                await reload()
+            }
         }
     }
 }

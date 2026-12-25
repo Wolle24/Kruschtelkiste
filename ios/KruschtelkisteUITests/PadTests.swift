@@ -69,7 +69,7 @@ final class PadTests: AppTest {
         shot("7 Scannen quer")
         app.buttons["Kurzcode eingeben"].firstMatch.tap()
         type(ProcessInfo.processInfo.environment["BOX_CODE"] ?? "", into: app.textFields["Kurzcode"])
-        app.buttons["Öffnen"].tap()
+        app.alerts.buttons["Öffnen"].tap()
         see(app.steppers["Menge von Bremsbeläge"])
         sleep(1)
         shot("8 Gescannt quer")

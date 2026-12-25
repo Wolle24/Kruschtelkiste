@@ -34,6 +34,9 @@ struct ItemView: View {
         let item = detail.item
         return List {
             HeroPhoto(name: item.photo)
+            if item.unnamed == true {
+                Section { Button("Benennen", systemImage: "pencil") { sheet = .edit(item) } }
+            }
             Section {
                 LabeledContent("Insgesamt") { Text(Format.amount(item.total, of: item)).bold() }
                 if let min = item.minQty {
@@ -46,6 +49,7 @@ struct ItemView: View {
                 }
                 if !item.tags.isEmpty { Label(item.tags.joined(separator: ", "), systemImage: "tag") }
                 if !item.notes.isEmpty { Label(item.notes, systemImage: "note.text") }
+                if let codes = item.barcodes, !codes.isEmpty { Label(codes.joined(separator: ", "), systemImage: "barcode") }
             }
             Section("Hier liegt es") {
                 ForEach(detail.places) { spot in
@@ -187,6 +191,7 @@ struct ItemForm: View {
     private let item: Item?
     @State private var input: ItemInput
     @State private var tags: String
+    @State private var barcodes: String
     @State private var remind: Bool
     @State private var min: String
     @State private var qty = "1"
@@ -199,20 +204,23 @@ struct ItemForm: View {
         item = nil
         _input = State(initialValue: ItemInput(locationId: place))
         _tags = State(initialValue: "")
+        _barcodes = State(initialValue: "")
         _remind = State(initialValue: false)
         _min = State(initialValue: "1")
     }
 
     init(item: Item) {
         self.item = item
-        _input = State(initialValue: ItemInput(name: item.name, notes: item.notes, unit: item.unit, counting: item.counting))
+        _input = State(initialValue: ItemInput(name: item.unnamed == true ? "" : item.name, notes: item.notes, unit: item.unit, counting: item.counting))
         _tags = State(initialValue: item.tags.joined(separator: ", "))
+        _barcodes = State(initialValue: item.barcodes?.joined(separator: ", ") ?? "")
         _remind = State(initialValue: item.minQty != nil)
         _min = State(initialValue: Format.editable(item.minQty ?? 1))
     }
 
     var body: some View {
-        FormSheet(title: item == nil ? "Artikel anlegen" : "Artikel bearbeiten", canSave: !input.name.isEmpty, printable: item == nil, save: save) {
+        FormSheet(title: item == nil ? "Artikel anlegen" : item?.unnamed == true ? "Artikel benennen" : "Artikel bearbeiten", canSave: !input.name.isEmpty, printable: item == nil, save: save) {
+            if let item, item.unnamed == true { HeroPhoto(name: item.photo) }
             Section {
                 TextField("Name, z. B. Bremsbeläge", text: $input.name)
                 if item == nil {
@@ -269,6 +277,7 @@ struct ItemForm: View {
             }
             Section {
                 TagField(title: "Schlagwörter, mit Komma getrennt", text: $tags)
+                TextField("Barcode", text: $barcodes).keyboardType(.numbersAndPunctuation).autocorrectionDisabled()
                 TextField("Notiz", text: $input.notes, axis: .vertical).lineLimit(2...6)
             }
         }
@@ -286,6 +295,7 @@ struct ItemForm: View {
     private func save() async throws -> String? {
         var input = input
         input.tags = Format.tags(tags)
+        input.barcodes = Format.tags(barcodes)
         if remind {
             guard let value = input.counting == .rough ? 1 : Format.parse(min) else { throw Failure(text: "Der Mindestbestand ist keine Zahl.") }
             input.minQty = value

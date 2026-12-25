@@ -22,6 +22,8 @@
   import PlaceForm from './pages/PlaceForm.svelte'
   import Places from './pages/Places.svelte'
   import Reorder from './pages/Reorder.svelte'
+  import Naming from './pages/Naming.svelte'
+  import Scan from './pages/Scan.svelte'
   import Settings from './pages/Settings.svelte'
 
   let ready = $state(false)
@@ -111,6 +113,8 @@
         {:else if parts[0] === 'artikel' && parts[2] === 'bearbeiten'}<ItemForm {id} />
         {:else if parts[0] === 'artikel' && parts[1]}<Item {id} />
         {:else if parts[0] === 'nachbestellen'}<Reorder />
+        {:else if parts[0] === 'scannen'}<Scan take={parts[1] === 'entnahme'} />
+        {:else if parts[0] === 'benennen'}<Naming />
         {:else if parts[0] === 'etiketten'}<Labels />
         {:else if parts[0] === 'einstellungen'}<Settings />
         {:else}<Head title="Diese Seite gibt es nicht" /><Button href="/">Zur Startseite</Button>

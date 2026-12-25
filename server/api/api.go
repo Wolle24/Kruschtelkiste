@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"kruschtelkiste/labels"
+	"kruschtelkiste/products"
 	"kruschtelkiste/store"
 )
 
@@ -30,11 +31,15 @@ type Server struct {
 	// setupCode is printed to the log, so only the operator can create the first user.
 	setupCode string
 	logins    limiter
+	lookup    Lookup
 }
 
+// Lookup finds out what a barcode stands for. Without one, new things wait for a name.
+type Lookup func(ctx context.Context, barcode string) (products.Product, error)
+
 // New returns the handler for everything below /api/.
-func New(s *store.Store, setupCode string) http.Handler {
-	a := &Server{store: s, setupCode: setupCode, logins: limiter{seen: map[string][]time.Time{}}}
+func New(s *store.Store, setupCode string, lookup Lookup) http.Handler {
+	a := &Server{store: s, setupCode: setupCode, lookup: lookup, logins: limiter{seen: map[string][]time.Time{}}}
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/status", a.status)
 	m.HandleFunc("POST /api/setup", a.setup)
@@ -61,7 +66,10 @@ func New(s *store.Store, setupCode string) http.Handler {
 	auth("POST /api/locations/{id}/inventory", a.inventory)
 	auth("PUT /api/locations/{id}/photo", a.photo("locations"))
 
-	auth("GET /api/items", func(r *http.Request, _ store.User) (any, error) { return s.Items(r.URL.Query().Get("q"), tags(r)...) })
+	auth("GET /api/items", func(r *http.Request, _ store.User) (any, error) {
+		q := r.URL.Query()
+		return s.Search(q.Get("q"), store.Filter{Tags: tags(r), Stocked: q.Get("stocked") == "1", Unnamed: q.Get("unnamed") == "1"})
+	})
 	auth("GET /api/tags", func(r *http.Request, _ store.User) (any, error) { return s.Tags(tags(r)...) })
 	auth("POST /api/items", a.createItem)
 	auth("POST /api/items/tags", func(r *http.Request, _ store.User) (any, error) {
@@ -87,13 +95,21 @@ func New(s *store.Store, setupCode string) http.Handler {
 	auth("PUT /api/items/{id}/photo", a.photo("items"))
 	auth("POST /api/items/{id}/stock", a.stock)
 	auth("POST /api/items/{id}/move", a.move)
+	auth("POST /api/items/{id}/lookup", a.lookUpItem)
+	auth("POST /api/scans", a.scan)
 	auth("POST /api/movements/{id}/undo", func(r *http.Request, u store.User) (any, error) {
 		return nil, withID(r, func(id int64) error { return s.Undo(u.Name, id) })
 	})
 
 	auth("GET /api/dashboard", func(r *http.Request, _ store.User) (any, error) { return s.Dashboard() })
 	auth("GET /api/reorder", func(r *http.Request, _ store.User) (any, error) { return s.Reorder() })
-	auth("GET /api/codes/{code}", func(r *http.Request, _ store.User) (any, error) { return s.Resolve(r.PathValue("code")) })
+	auth("GET /api/codes/{code}", func(r *http.Request, _ store.User) (any, error) {
+		target, err := s.Resolve(r.PathValue("code"))
+		if _, barcode := store.Barcode(r.PathValue("code")); barcode && errors.Is(err, store.ErrNotFound) {
+			return nil, store.Invalid("Diesen Barcode kenne ich noch nicht. Buche die Ware zuerst ein.")
+		}
+		return target, err
+	})
 	auth("GET /api/labels", a.labelSettings)
 	auth("PUT /api/labels", func(r *http.Request, _ store.User) (any, error) {
 		in, err := decode[struct {

@@ -18,6 +18,10 @@
   let { id }: { id?: number } = $props()
   let name = $state('')
   let notes = $state('')
+  let barcodes = $state('')
+  // Put away by scanning or with a photo only, so the name is still open.
+  let unnamed = $state(false)
+  let picture = $state('')
   let tags = $state('')
   let unit = $state('Stück')
   let rough = $state(false)
@@ -42,7 +46,10 @@
   $effect(() => {
     if (id) attempt(async () => {
       const i = await api<ItemDetail>('GET', `/items/${id}`)
-      name = i.name
+      name = i.unnamed ? '' : i.name
+      unnamed = i.unnamed
+      picture = i.photo
+      barcodes = i.barcodes.join(', ')
       notes = i.notes
       tags = i.tags.join(', ')
       unit = i.unit
@@ -97,31 +104,33 @@
     busy = true
     await attempt(async () => {
       const body = {
-        name, notes, unit, counting, tags: tags.split(','), min_qty: reorder ? (minQty ?? 1) : null,
+        name, notes, unit, counting, tags: tags.split(','), barcodes: barcodes.split(','), min_qty: reorder ? (minQty ?? 1) : null,
         ...(!id && place ? { location_id: place, qty: amountIn() } : {}),
       }
       // Shrink first: a broken picture should not leave a half-finished item behind.
-      const picture = photo ? await shrink(photo) : null
+      const shrunk = photo ? await shrink(photo) : null
       if (id) await api('PUT', `/items/${id}`, body)
       const target = id ?? (await api<{ id: number }>('POST', '/items', body)).id
       say('Gespeichert')
       // The item is saved by now, so a failed photo must not keep the form open for a second try.
-      if (picture) await attempt(() => api('PUT', `/items/${target}/photo`, picture))
+      if (shrunk) await attempt(() => api('PUT', `/items/${target}/photo`, shrunk))
       // The second button goes on to the label; the item is saved either way.
       if (print) {
         const { code } = await api<{ code: string }>('GET', `/items/${target}`)
         return go('/etiketten?codes=' + code, true)
       }
+      if (unnamed) return go('/benennen', true)
       go(!id && place ? `/orte/${place}` : `/artikel/${target}`, true)
     })
     busy = false
   }
 </script>
 
-<Head title={id ? 'Artikel bearbeiten' : place ? 'Etwas hineinlegen' : 'Artikel anlegen'} />
+<Head title={unnamed ? 'Artikel benennen' : id ? 'Artikel bearbeiten' : place ? 'Etwas hineinlegen' : 'Artikel anlegen'} />
 {#if ready}
   <form class="grid max-w-2xl gap-6" onsubmit={save}>
     <div class="panel grid gap-5 p-5">
+      {#if unnamed && picture}<img class="max-h-72 w-full rounded-2xl object-contain" src="/api/photos/{picture}" alt="Foto des Artikels" />{/if}
       <Labelled label="Name">
         {#snippet children(id)}<Input {id} bind:value={name} required maxlength={200} placeholder="z. B. Bremsbeläge" autocomplete="off" />{/snippet}
       </Labelled>
@@ -173,6 +182,7 @@
 
     <div class="panel grid gap-5 p-5">
       <TagInput bind:value={tags} />
+      <Labelled label="Barcode" hint="Mehrere mit Komma trennen">{#snippet children(id)}<Input {id} bind:value={barcodes} inputmode="numeric" autocomplete="off" />{/snippet}</Labelled>
       <Labelled label="Notiz">{#snippet children(id)}<Textarea {id} rows={3} bind:value={notes} />{/snippet}</Labelled>
     </div>
     <div class="flex flex-wrap gap-2">

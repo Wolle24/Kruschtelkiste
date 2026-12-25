@@ -31,6 +31,10 @@ struct Item: Codable, Hashable, Identifiable {
     let photo: String
     let total: Double
     let low: Bool
+    /// Missing on servers that cannot scan barcodes yet.
+    let barcodes: [String]?
+    /// Put away by scanning or with a photo only; still needs a name.
+    let unnamed: Bool?
 }
 
 /// One item inside a place. The server sends the item's fields and the quantity side by side.
@@ -98,6 +102,29 @@ struct FoundItem: Decodable, Hashable, Identifiable {
     }
 }
 
+/// One piece booked by scanning.
+struct Booking: Decodable {
+    var item: FoundItem
+    let path: [Ref]
+    /// What lies there now.
+    var qty: Double
+    /// Can be undone; none if a rough level stayed the same.
+    var movement: Int?
+    var created: Bool
+    /// How the search for a new barcode ended.
+    let lookup: String
+
+    /// Why there is no name yet.
+    var reason: String? {
+        guard item.item.unnamed == true else { return nil }
+        switch lookup {
+        case "missing": return "Open Food Facts kennt es nicht."
+        case "failed": return "Open Food Facts war nicht erreichbar."
+        default: return nil
+        }
+    }
+}
+
 struct ItemDetail: Decodable {
     let item: Item
     let places: [Spot]
@@ -141,6 +168,9 @@ struct ItemInput: Encodable {
     var minQty: Double?
     var locationId: Int?
     var qty: Double = 0
+    /// Left out, they stay as they are.
+    var barcodes: [String]?
+    var unnamed: Bool?
 }
 
 struct Count: Encodable {

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"kruschtelkiste/api"
+	"kruschtelkiste/products"
 	"kruschtelkiste/store"
 )
 
@@ -92,7 +93,11 @@ func serve(s *store.Store, addr string) error {
 		log.Printf("Noch kein Benutzer vorhanden. Einrichtungscode: %s", code)
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/api/", api.New(s, code))
+	lookup := products.New().Lookup
+	if env("KRUSCHTEL_LOOKUP", "on") == "off" {
+		lookup = nil
+	}
+	mux.Handle("/api/", api.New(s, code, lookup))
 	mux.Handle("/", web())
 
 	srv := &http.Server{

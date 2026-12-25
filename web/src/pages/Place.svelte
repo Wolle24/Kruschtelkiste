@@ -3,6 +3,7 @@
   import { Button } from '$lib/components/ui/button'
   import ClipboardCheck from '@lucide/svelte/icons/clipboard-check'
   import PackageOpen from '@lucide/svelte/icons/package-open'
+  import PackagePlus from '@lucide/svelte/icons/package-plus'
   import Plus from '@lucide/svelte/icons/plus'
   import Printer from '@lucide/svelte/icons/printer'
   import Tag from '@lucide/svelte/icons/tag'
@@ -47,6 +48,7 @@
   </Breadcrumb.Root>
   <Head title={place.name}>
     <Button href="/artikel/neu?ort={id}"><Plus /> Etwas hineinlegen</Button>
+    <Button variant="secondary" href="/scannen/einkauf?ort={id}"><PackagePlus /> Einkauf</Button>
     <Button variant="secondary" href="/orte/{id}/inventar"><ClipboardCheck /> Inventar</Button>
     <More edit="/orte/{id}/bearbeiten" {remove} />
   </Head>

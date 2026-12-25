@@ -393,7 +393,10 @@ func TestUpgradeFromFirstVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateItem("test", ItemInput{Name: "Alt"}); err != nil {
+	// Written directly, because the store itself already expects the newest tables.
+	_, err = s.db.Exec(`INSERT INTO codes(code) VALUES ('ABCDE');
+		INSERT INTO items(name, code, search) VALUES ('Alt', 'ABCDE', 'alt')`)
+	if err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
@@ -401,7 +404,7 @@ func TestUpgradeFromFirstVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if items, _ := s.Items("alt"); len(items) != 1 {
+	if items, _ := s.Items("alt"); len(items) != 1 || items[0].Unnamed || len(items[0].Barcodes) != 0 {
 		t.Fatal("the upgrade lost data")
 	}
 	if err := s.SetAddress("https://x.de"); err != nil {

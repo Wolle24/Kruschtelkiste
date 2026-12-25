@@ -16,6 +16,25 @@ final class ModelTests: XCTestCase {
         }
     }
 
+    func testBarcodes() {
+        XCTAssertEqual(Format.barcode(in: " 4001724 819004 "), "4001724819004")
+        for bad in ["7K3MQ", "1234567", "https://example.de", ""] { XCTAssertNil(Format.barcode(in: bad), bad) }
+    }
+
+    func testBookings() throws {
+        let json = #"""
+        {"item":{"id":2,"name":"Noch ohne Namen","notes":"","tags":[],"unit":"Stück","counting":"exact","min_qty":null,"code":"7K3MQ","photo":"","total":1,"low":false,
+         "barcodes":["40084060"],"unnamed":true,"places":[{"location_id":1,"path":[{"id":1,"name":"Keller"}],"qty":1}]},
+         "path":[{"id":1,"name":"Keller"}],"qty":1,"movement":null,"created":true,"lookup":"missing"}
+        """#
+        let booking = try Server.decoder.decode(Booking.self, from: Data(json.utf8))
+        XCTAssertEqual(booking.item.item.barcodes, ["40084060"])
+        XCTAssertNil(booking.movement)
+        XCTAssertNotNil(booking.reason)
+        // Servers from before the barcodes do not send these fields.
+        XCTAssertNil(try item().unnamed)
+    }
+
     func testQuantities() throws {
         XCTAssertEqual(Format.parse("2,5"), 2.5)
         XCTAssertEqual(Format.parse(" 3 "), 3)

@@ -79,6 +79,12 @@ enum Format {
         part = part.uppercased()
         return part.wholeMatch(of: /[2-9A-HJ-KM-NP-TV-Z]{5}/) != nil ? part : nil
     }
+
+    /// Recognizes the number under a barcode; the server checks it in detail.
+    static func barcode(in text: String) -> String? {
+        let digits = text.filter { !$0.isWhitespace }
+        return digits.wholeMatch(of: /[0-9]{8,14}/) != nil ? digits : nil
+    }
 }
 
 struct TreeRow: Identifiable, Hashable {

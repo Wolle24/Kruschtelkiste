@@ -11,13 +11,13 @@ import (
 	"kruschtelkiste/store"
 )
 
-func setup(t *testing.T) (call func(method, path, token, body string) (int, map[string]any)) {
+func setup(t *testing.T, lookup ...Lookup) (call func(method, path, token, body string) (int, map[string]any)) {
 	s, err := store.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	h := New(s, "GEHEIM")
+	h := New(s, "GEHEIM", append(lookup, nil)[0])
 	return func(method, path, token, body string) (int, map[string]any) {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		if token != "" {
@@ -100,7 +100,7 @@ func TestOtherSitesCannotWrite(t *testing.T) {
 	r := httptest.NewRequest("POST", "/api/login", strings.NewReader("{}"))
 	r.Header.Set("Sec-Fetch-Site", "cross-site")
 	w := httptest.NewRecorder()
-	New(s, "").ServeHTTP(w, r)
+	New(s, "", nil).ServeHTTP(w, r)
 	if w.Code != http.StatusForbidden {
 		t.Fatal(w.Code)
 	}
