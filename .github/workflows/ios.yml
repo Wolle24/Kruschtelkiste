@@ -1,9 +1,6 @@
 name: iOS
-# Mac runners are expensive: this runs for app changes on main, or by hand for any branch.
+# Mac runners are expensive, so this only runs by hand. Usually ios/test.sh does the same on a Mac at home.
 on:
-  push:
-    branches: [main]
-    paths: ["ios/**", "!ios/**.md", ".github/workflows/ios.yml"]
   workflow_dispatch:
     inputs:
       device:

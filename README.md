@@ -10,6 +10,8 @@ Eine kleine Lagerverwaltung für Hobbyraum und Wohnung: Was liegt in welcher Box
 - Verschiedene Artikel in einer Box, derselbe Artikel in mehreren Boxen
 - Mengen buchen, umlagern und rückgängig machen, auf Wunsch nur grob: voll, wenig, leer
 - Inventarmodus: Inhalt einer Box durchgehen und Abweichungen gesammelt speichern
+- Einkäufe per Barcode ein- und ausbuchen: Jeder Scan zählt ein Stück, bekannte Ware landet an ihrem Platz
+- Neue Ware mit Name, Bild und Schlagwörtern aus [Open Food Facts](https://de.openfoodfacts.org), oder erst fotografieren und später benennen
 - Nachbestellliste für Artikel, bei denen du einen Mindestbestand einträgst
 - Startseite mit Nachbestellliste, letzten Buchungen und Orten als Baum, für Handy, Tablet und Rechner
 - Fotos, Schlagwörter und eine Suche über alles
@@ -38,6 +40,13 @@ Von außen sollte die App nur über HTTPS erreichbar sein, zum Beispiel über ei
 | --- | --- | --- |
 | `KRUSCHTEL_ADDR` | `:8080` | Adresse und Port im Container |
 | `KRUSCHTEL_DATA` | `/data` | Ordner für Datenbank und Fotos |
+| `KRUSCHTEL_LOOKUP` | `on` | `off`: Barcodes nicht bei Open Food Facts nachschlagen |
+
+### Barcodes
+
+Unbekannte Barcodes schlägt der Server einmal bei [Open Food Facts](https://world.openfoodfacts.org) nach und speichert Name, Bild und Schlagwörter bei sich. Dorthin geht nur der Barcode. Mit `KRUSCHTEL_LOOKUP=off` schaltest du das ab, neue Ware wartet dann auf einen Namen von dir. Die Daten stehen unter der [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), die Bilder unter [CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/deed.de).
+
+In der Webapp tippst du den Barcode ein oder nimmst einen Handscanner, der wie eine Tastatur arbeitet. Mit der Kamera scannt sie nur in Browsern, die das selbst können (etwa Chrome auf Android), und nur über HTTPS. Auf iPhone und iPad übernimmt das die App.
 
 ### Sichern
 

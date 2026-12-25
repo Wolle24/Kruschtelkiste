@@ -61,13 +61,15 @@ func (s *Store) recent(limit int) ([]Recent, error) {
 
 // Dashboard is everything the start page shows.
 type Dashboard struct {
-	Items     int              `json:"items"`
+	Items int `json:"items"`
+	// Unnamed counts the items that still need a name.
+	Unnamed   int              `json:"unnamed"`
 	Reorder   []ItemWithPlaces `json:"reorder"`
 	Movements []Recent         `json:"movements"`
 }
 
 func (s *Store) Dashboard() (d Dashboard, err error) {
-	if err = s.db.QueryRow("SELECT count(*) FROM items").Scan(&d.Items); err != nil {
+	if err = s.db.QueryRow("SELECT count(*), coalesce(sum(unnamed), 0) FROM items").Scan(&d.Items, &d.Unnamed); err != nil {
 		return
 	}
 	if d.Reorder, err = s.Reorder(); err != nil {

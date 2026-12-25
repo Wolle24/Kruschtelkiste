@@ -21,8 +21,11 @@ var schema string
 //go:embed settings.sql
 var settings string
 
+//go:embed barcodes.sql
+var barcodes string
+
 // migrations are applied in order; PRAGMA user_version counts how many have run.
-var migrations = []string{schema, settings}
+var migrations = []string{schema, settings, barcodes}
 
 var ErrNotFound = errors.New("nicht gefunden")
 
@@ -160,9 +163,11 @@ type Target struct {
 
 func (s *Store) Resolve(code string) (Target, error) {
 	var t Target
+	barcode, _ := Barcode(code)
 	err := s.db.QueryRow(`SELECT 'location', id FROM locations WHERE code = ?1
-		UNION ALL SELECT 'item', id FROM items WHERE code = ?1`,
-		strings.ToUpper(strings.TrimSpace(code))).Scan(&t.Type, &t.ID)
+		UNION ALL SELECT 'item', id FROM items WHERE code = ?1
+		UNION ALL SELECT 'item', item_id FROM barcodes WHERE barcode = ?2`,
+		strings.ToUpper(strings.TrimSpace(code)), barcode).Scan(&t.Type, &t.ID)
 	return t, notFound(err)
 }
 

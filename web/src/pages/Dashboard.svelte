@@ -4,7 +4,10 @@
   import Archive from '@lucide/svelte/icons/archive'
   import CircleCheck from '@lucide/svelte/icons/circle-check'
   import History from '@lucide/svelte/icons/history'
+  import PackageMinus from '@lucide/svelte/icons/package-minus'
+  import PackagePlus from '@lucide/svelte/icons/package-plus'
   import Plus from '@lucide/svelte/icons/plus'
+  import PencilLine from '@lucide/svelte/icons/pencil-line'
   import { amount, api, app, attempt, change, kinds, readFilter, when, type Dashboard } from '../lib.svelte'
   import PlaceTree from '../parts/PlaceTree.svelte'
   import Head from '../parts/Head.svelte'
@@ -18,7 +21,7 @@
 
   const shown = 6
   let filter = $state(readFilter())
-  const filtering = $derived(filter.query.trim() !== '' || filter.tags.length > 0)
+  const filtering = $derived(filter.query.trim() !== '' || filter.tags.length > 0 || filter.stocked)
   let data = $state<Dashboard | null>(null)
   attempt(async () => (data = await api('GET', '/dashboard')))
 
@@ -28,10 +31,12 @@
 </script>
 
 <Head title="Was suchst du?">
-  <Button href="/artikel/neu"><Plus /> Artikel anlegen</Button>
+  <Button href="/scannen/einkauf"><PackagePlus /> Einkauf</Button>
+  <Button variant="secondary" href="/scannen/entnahme"><PackageMinus /> Entnahme</Button>
+  <Button variant="secondary" href="/artikel/neu"><Plus /> Artikel anlegen</Button>
 </Head>
 <Search large bind:value={filter.query} />
-<Tags bind:chosen={filter.tags} />
+<Tags bind:chosen={filter.tags} bind:stocked={filter.stocked} />
 
 {#if filtering}
   <SearchResults {...filter} />
@@ -44,6 +49,7 @@
     </div>
   {:else}
     <p class="quiet mt-3 px-1">{data.items} Artikel an {app.places.length} {app.places.length === 1 ? 'Ort' : 'Orten'}</p>
+    {#if data.unnamed}<Button class="mt-3" variant="secondary" href="/benennen"><PencilLine /> {data.unnamed} Artikel noch zu benennen</Button>{/if}
     <div class="mt-8 grid items-start gap-8 @3xl:grid-cols-2">
       <section class="min-w-0">
         <h2 class="section-title flex items-center gap-2">Nachbestellen

@@ -1,6 +1,6 @@
 # Kruschtelkiste für iPhone und iPad
 
-Die App braucht einen laufenden Kruschtelkiste-Server und iOS 17 oder neuer. Sie kann suchen, Etiketten scannen, Mengen buchen, umlagern, Inventar machen, Orte und Artikel anlegen, fotografieren und Etiketten über AirPrint drucken.
+Die App braucht einen laufenden Kruschtelkiste-Server und iOS 17 oder neuer. Sie kann suchen, Etiketten scannen, Einkäufe per Barcode ein- und ausbuchen, Mengen buchen, umlagern, Inventar machen, Orte und Artikel anlegen, fotografieren und Etiketten über AirPrint drucken.
 
 Fotos, die du in der App aufnimmst, gehen direkt an deinen Server und landen nicht in der Mediathek.
 
@@ -28,4 +28,4 @@ APP_BUNDLE_ID = de.example.kruschtelkiste
 
 ## Entwickeln
 
-`./testserver.sh` startet einen Server mit Beispieldaten auf Port 8080 und gibt den Kurzcode der Box aus. Der UI-Test erwartet ihn in `TEST_RUNNER_BOX_CODE`. Der Ablauf steht in [ios.yml](../.github/workflows/ios.yml).
+`./testserver.sh` startet einen Server mit Beispieldaten auf Port 8080 und gibt den Kurzcode der Box aus. Der UI-Test erwartet ihn in `TEST_RUNNER_BOX_CODE`. `./test.sh` erledigt alles zusammen: Server starten, App bauen und im Simulator testen. Dafür brauchst du Go und jq. Ein anderes Gerät wählst du mit `./test.sh "iPad Air"`.

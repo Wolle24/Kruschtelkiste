@@ -6,7 +6,10 @@ struct SearchView: View {
     @State private var items: [FoundItem]?
     @State private var tags: [Tag] = []
     @State private var chosen: [String] = []
+    /// Leaves out what is used up.
+    @State private var stocked = false
     @State private var adding = false
+    @State private var naming = false
     @State private var tagging = false
 
     private var places: [TreeRow] {
@@ -18,7 +21,7 @@ struct SearchView: View {
         }
     }
 
-    private struct Search: Equatable { let query: String; let tags: [String]; let revision: Int }
+    private struct Search: Equatable { let query: String; let tags: [String]; let stocked: Bool; let revision: Int }
 
     /// The chosen tags stay in front, so that they can always be switched off again.
     private var chips: [String] {
@@ -28,15 +31,16 @@ struct SearchView: View {
     private var tagBar: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
+                Toggle("Vorrätig", systemImage: "checkmark.circle", isOn: $stocked)
                 ForEach(chips, id: \.self) { name in
                     Toggle(name, isOn: Binding { chosen.contains(name) } set: { on in
                         if on { chosen.append(name) } else { chosen.removeAll { $0 == name } }
                     })
-                    .toggleStyle(.button)
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
                 }
             }
+            .toggleStyle(.button)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
@@ -45,10 +49,13 @@ struct SearchView: View {
     var body: some View {
         Columns(empty: "Wähle links einen Artikel", symbol: "shippingbox") { selection in
             List(selection: selection) {
-                if !chips.isEmpty {
+                if !chips.isEmpty || stocked {
                     Section { tagBar }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                }
+                if session.unnamed > 0 && query.isEmpty {
+                    Section { Button("\(session.unnamed) noch zu benennen", systemImage: "pencil") { naming = true } }
                 }
                 if !places.isEmpty {
                     Section("Orte") {
@@ -75,7 +82,7 @@ struct SearchView: View {
                 if items == nil {
                     ProgressView()
                 } else if items?.isEmpty == true && places.isEmpty {
-                    if !chosen.isEmpty {
+                    if !chosen.isEmpty || stocked {
                         ContentUnavailableView("Kein Artikel gefunden", systemImage: "tag")
                     } else if query.isEmpty {
                         ContentUnavailableView("Noch ist alles leer", systemImage: "archivebox",
@@ -96,16 +103,17 @@ struct SearchView: View {
                 }
             }
         }
-        .task(id: Search(query: query, tags: chosen, revision: session.revision)) {
+        .task(id: Search(query: query, tags: chosen, stocked: stocked, revision: session.revision)) {
             // Waits for a pause in typing; a new letter cancels this task.
             if items != nil { try? await Task.sleep(for: .milliseconds(200)) }
             guard !Task.isCancelled else { return }
             let filter = chosen.joined(separator: ",")
-            await session.attempt { items = try await session.get("/items", query: ["q": query, "tags": filter]) }
+            await session.attempt { items = try await session.get("/items", query: ["q": query, "tags": filter, "stocked": stocked ? "1" : ""]) }
             // An older server does not know this address; then there is no filter.
             if let found: [Tag] = try? await session.get("/tags", query: ["tags": filter]) { tags = found }
         }
         .sheet(isPresented: $adding) { ItemForm(place: nil) }
+        .sheet(isPresented: $naming) { NamingView() }
         .sheet(isPresented: $tagging) { TagsForm(items: items?.map(\.item) ?? [], all: false) }
     }
 }

@@ -26,7 +26,13 @@ class AppTest: XCTestCase {
     }
 
     func type(_ text: String, into element: XCUIElement) {
-        see(element).tap()
+        see(element)
+        // Right after its first start a slow simulator can lose a tap.
+        for _ in 1...3 {
+            element.tap()
+            let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: element)
+            if XCTWaiter.wait(for: [focused], timeout: 5) == .completed { break }
+        }
         element.typeText(text)
     }
 

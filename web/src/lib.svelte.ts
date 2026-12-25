@@ -7,6 +7,7 @@ export type Location = {
 export type Item = {
   id: number; name: string; notes: string; tags: string[]; unit: string; counting: 'exact' | 'rough'
   min_qty: number | null; code: string; photo: string; total: number; low: boolean
+  barcodes: string[]; unnamed: boolean
 }
 export type Content = Item & { qty: number }
 export type Place = { location_id: number; path: Ref[]; qty: number }
@@ -17,7 +18,11 @@ export type Movement = {
 export type ItemDetail = ItemWithPlaces & { movements: Movement[] }
 export type LocationDetail = Location & { path: Ref[]; children: Location[]; contents: Content[] }
 export type Recent = Movement & { item: Item }
-export type Dashboard = { items: number; reorder: ItemWithPlaces[]; movements: Recent[] }
+/** One piece booked by scanning. `lookup` says how the search for a new barcode ended. */
+export type Scan = {
+  item: ItemWithPlaces; path: Ref[]; qty: number; movement: number | null; created: boolean; lookup: '' | 'found' | 'missing' | 'failed'
+}
+export type Dashboard = { items: number; unnamed: number; reorder: ItemWithPlaces[]; movements: Recent[] }
 export type User = { id: number; name: string }
 
 export const app = $state({
@@ -96,14 +101,21 @@ export function amount(item: Pick<Item, 'counting' | 'unit'>, qty: number): stri
 /** The search and the tags in the address, so both survive going to an item and back. */
 export function readFilter() {
   const p = new URLSearchParams(location.search)
-  return { query: p.get('q') ?? '', tags: (p.get('tags') ?? '').split(',').filter(Boolean) }
+  return { query: p.get('q') ?? '', tags: (p.get('tags') ?? '').split(',').filter(Boolean), stocked: p.has('stocked') }
 }
 
-export function filterQuery(query: string, tags: string[]) {
+export function filterQuery(query: string, tags: string[], stocked = false) {
   const p = new URLSearchParams()
   if (query) p.set('q', query)
   if (tags.length) p.set('tags', tags.join(','))
+  if (stocked) p.set('stocked', '1')
   return p.size ? '?' + p : ''
+}
+
+/** Finds the short code in a scanned label (`https://…/o/7K3MQ`) or in typed text. */
+export function shortCode(text: string): string | null {
+  const code = (text.match(/^https?:\/\/[^/]+\/o\/([A-Za-z0-9]+)\/?$/i)?.[1] ?? text).toUpperCase()
+  return /^[2-9A-HJ-KM-NP-TV-Z]{5}$/.test(code) ? code : null
 }
 
 /** Reads a quantity the way people type it here, with a comma or a point. */

@@ -3,7 +3,7 @@
   import X from '@lucide/svelte/icons/x'
   import { api, attempt, type Tag } from '../lib.svelte'
 
-  let { chosen = $bindable() }: { chosen: string[] } = $props()
+  let { chosen = $bindable(), stocked = $bindable() }: { chosen: string[]; stocked: boolean } = $props()
   let tags = $state<Tag[]>([])
 
   let latest = 0
@@ -21,8 +21,9 @@
   const others = $derived(tags.filter((t) => !chosen.some(same(t.name))))
 </script>
 
-{#if chosen.length || others.length}
-  <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Nach Schlagwort filtern">
+{#if chosen.length || others.length || stocked}
+  <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filtern">
+    <Button size="sm" variant={stocked ? 'default' : 'outline'} aria-pressed={stocked} onclick={() => (stocked = !stocked)}>Vorrätig {#if stocked}<X />{/if}</Button>
     {#each chosen as name (name)}
       <Button size="sm" aria-pressed="true" onclick={() => (chosen = chosen.filter((t) => t !== name))}>{name} <X /></Button>
     {/each}

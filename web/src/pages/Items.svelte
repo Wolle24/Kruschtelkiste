@@ -12,5 +12,5 @@
 
 <Head title="Artikel"><Button href="/artikel/neu"><Plus /> Artikel anlegen</Button></Head>
 <Search bind:value={filter.query} />
-<Tags bind:chosen={filter.tags} />
+<Tags bind:chosen={filter.tags} bind:stocked={filter.stocked} />
 <SearchResults {...filter} />

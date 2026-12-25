@@ -23,6 +23,9 @@ type Item struct {
 	MinQty   *float64 `json:"min_qty"`
 	Code     string   `json:"code"`
 	Photo    string   `json:"photo"`
+	Barcodes []string `json:"barcodes"`
+	// Unnamed items were only scanned or photographed and still need a name.
+	Unnamed bool `json:"unnamed"`
 	// Total is the sum of all places; for rough counting it is the best level.
 	Total float64 `json:"total"`
 	Low   bool    `json:"low"`
@@ -51,32 +54,60 @@ type ItemInput struct {
 	Unit     string   `json:"unit"`
 	Counting string   `json:"counting"`
 	MinQty   *float64 `json:"min_qty"`
+	// Barcodes stay as they are if the request leaves them out.
+	Barcodes []string `json:"barcodes"`
+	// Unnamed creates an item without a name; any name given later ends that.
+	Unnamed bool `json:"unnamed"`
 	// LocationID and Qty optionally put a new item away in one step.
 	LocationID *int64  `json:"location_id"`
 	Qty        float64 `json:"qty"`
 }
 
-const itemColumns = `i.id, i.name, i.notes, i.tags, i.unit, i.counting, i.min_qty, i.code, i.photo,
+const itemColumns = `i.id, i.name, i.notes, i.tags, i.unit, i.counting, i.min_qty, i.code, i.photo, i.unnamed,
+	(SELECT json_group_array(b.barcode) FROM barcodes b WHERE b.item_id = i.id),
 	(SELECT coalesce(CASE i.counting WHEN 'rough' THEN max(t.qty) ELSE sum(t.qty) END, 0)
 	 FROM stock t WHERE t.item_id = i.id)`
 
 func scanItem(scan func(...any) error) (i Item, err error) {
-	var tags string
-	if err = scan(&i.ID, &i.Name, &i.Notes, &tags, &i.Unit, &i.Counting, &i.MinQty, &i.Code, &i.Photo, &i.Total); err != nil {
+	var tags, barcodes string
+	if err = scan(&i.ID, &i.Name, &i.Notes, &tags, &i.Unit, &i.Counting, &i.MinQty, &i.Code, &i.Photo, &i.Unnamed, &barcodes, &i.Total); err != nil {
 		return
 	}
 	i.Total = round(i.Total)
 	i.Low = i.MinQty != nil && i.Total <= *i.MinQty
-	err = json.Unmarshal([]byte(tags), &i.Tags)
+	if err = json.Unmarshal([]byte(tags), &i.Tags); err != nil {
+		return
+	}
+	err = json.Unmarshal([]byte(barcodes), &i.Barcodes)
 	return
+}
+
+// Filter narrows down a search.
+type Filter struct {
+	Tags []string
+	// Stocked leaves out what is used up.
+	Stocked bool
+	// Unnamed finds only what still needs a name.
+	Unnamed bool
 }
 
 // Items finds items whose text contains every word of the query.
 func (s *Store) Items(query string, tags ...string) ([]ItemWithPlaces, error) {
-	where, args := withTags(tags)
+	return s.Search(query, Filter{Tags: tags})
+}
+
+func (s *Store) Search(query string, f Filter) ([]ItemWithPlaces, error) {
+	where, args := withTags(f.Tags)
+	if f.Stocked {
+		where += " AND EXISTS (SELECT 1 FROM stock t WHERE t.item_id = i.id AND t.qty > 0)"
+	}
+	if f.Unnamed {
+		where += " AND i.unnamed"
+	}
 	for _, word := range strings.Fields(strings.ToLower(query)) {
-		where += " AND instr(i.search, ?) > 0"
-		args = append(args, word)
+		barcode, _ := Barcode(word)
+		where += " AND (instr(i.search, ?) > 0 OR i.id = (SELECT item_id FROM barcodes WHERE barcode = ?))"
+		args = append(args, word, barcode)
 	}
 	return s.itemsWhere(where, args...)
 }
@@ -207,6 +238,9 @@ func (in *ItemInput) search(code string) string {
 }
 
 func (s *Store) CreateItem(user string, in ItemInput) (id int64, err error) {
+	if in.Unnamed {
+		in.Name = NoName
+	}
 	tags, err := in.clean()
 	if err != nil {
 		return 0, err
@@ -216,10 +250,13 @@ func (s *Store) CreateItem(user string, in ItemInput) (id int64, err error) {
 		if err != nil {
 			return err
 		}
-		err = tx.QueryRow(`INSERT INTO items(name, notes, tags, unit, counting, min_qty, code, search)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			in.Name, in.Notes, tags, in.Unit, in.Counting, in.MinQty, code, in.search(code)).Scan(&id)
-		if err != nil || in.LocationID == nil {
+		err = tx.QueryRow(`INSERT INTO items(name, notes, tags, unit, counting, min_qty, code, search, unnamed)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			in.Name, in.Notes, tags, in.Unit, in.Counting, in.MinQty, code, in.search(code), in.Unnamed).Scan(&id)
+		if err != nil {
+			return err
+		}
+		if err := setBarcodes(tx, id, in.Barcodes); err != nil || in.LocationID == nil {
 			return err
 		}
 		return setQty(tx, user, id, *in.LocationID, in.Qty, "add")
@@ -251,8 +288,14 @@ func (s *Store) UpdateItem(id int64, in ItemInput) error {
 				return err
 			}
 		}
-		_, err := tx.Exec(`UPDATE items SET name = ?, notes = ?, tags = ?, unit = ?, counting = ?, min_qty = ?, search = ? WHERE id = ?`,
-			in.Name, in.Notes, tags, in.Unit, in.Counting, in.MinQty, in.search(code), id)
+		if in.Barcodes != nil {
+			if err := setBarcodes(tx, id, in.Barcodes); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(`UPDATE items SET name = ?, notes = ?, tags = ?, unit = ?, counting = ?, min_qty = ?, search = ?,
+			unnamed = unnamed AND ? WHERE id = ?`,
+			in.Name, in.Notes, tags, in.Unit, in.Counting, in.MinQty, in.search(code), in.Name == NoName, id)
 		return err
 	})
 }

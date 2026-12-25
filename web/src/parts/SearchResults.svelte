@@ -10,7 +10,7 @@
   import TagSheet from './TagSheet.svelte'
   import Thumb from './Thumb.svelte'
 
-  let { query, tags }: { query: string; tags: string[] } = $props()
+  let { query, tags, stocked }: { query: string; tags: string[]; stocked: boolean } = $props()
   let items = $state<ItemWithPlaces[] | null>(null)
   let tagging = $state(false)
   // Goes up when the list has to be loaded again.
@@ -18,7 +18,7 @@
 
   let latest = 0
   $effect(() => {
-    const search = filterQuery(query.trim(), tags)
+    const search = filterQuery(query.trim(), tags, stocked)
     void version
     const run = ++latest
     const timer = setTimeout(() => {
@@ -58,7 +58,7 @@
     {#if items.length}
       <Rows>{#each items as item (item.id)}<ItemRow {item} />{/each}</Rows>
     {:else}
-      <Nothing icon={PackageSearch} title={query.trim() || tags.length ? 'Kein Artikel gefunden' : 'Noch gibt es keinen Artikel'} />
+      <Nothing icon={PackageSearch} title={query.trim() || tags.length || stocked ? 'Kein Artikel gefunden' : 'Noch gibt es keinen Artikel'} />
     {/if}
   {/if}
 </div>

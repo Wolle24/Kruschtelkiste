@@ -74,6 +74,7 @@
 {#if item}
   <Head title={item.name}>
     <Button onclick={() => show('add')}><Plus /> Einlagern</Button>
+    {#if item.unnamed}<Button variant="secondary" href="/artikel/{id}/bearbeiten">Benennen</Button>{/if}
     <More edit="/artikel/{id}/bearbeiten" {remove} />
   </Head>
 
@@ -135,6 +136,7 @@
         <div class="flex flex-wrap gap-1.5">{#each item.tags as t}<a class="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium hover:underline" href="/artikel?tags={encodeURIComponent(t)}">{t}</a>{/each}</div>
       {/if}
       {#if item.notes}<p class="text-sm whitespace-pre-wrap wrap-anywhere">{item.notes}</p>{/if}
+      {#if item.barcodes.length}<p class="quiet">Barcode <span class="font-mono text-foreground">{item.barcodes.join(', ')}</span></p>{/if}
       <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
         <span class="quiet">Kurzcode <span class="code font-mono tracking-widest text-foreground">{item.code}</span></span>
         <Button variant="secondary" size="sm" href="/etiketten?codes={item.code}"><Printer /> Etikett drucken</Button>
