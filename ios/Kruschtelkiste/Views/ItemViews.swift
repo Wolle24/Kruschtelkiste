@@ -219,7 +219,7 @@ struct ItemForm: View {
     }
 
     var body: some View {
-        FormSheet(title: item == nil ? "Artikel anlegen" : item?.unnamed == true ? "Artikel benennen" : "Artikel bearbeiten", canSave: !input.name.isEmpty, printable: item == nil, save: save) {
+        FormSheet(title: item == nil ? "Artikel anlegen" : item?.unnamed == true ? "Benennen" : "Artikel bearbeiten", canSave: !input.name.isEmpty, printable: item == nil, save: save) {
             if let item, item.unnamed == true { HeroPhoto(name: item.photo) }
             Section {
                 TextField("Name, z. B. Bremsbeläge", text: $input.name)

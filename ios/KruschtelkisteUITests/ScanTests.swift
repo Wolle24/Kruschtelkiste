@@ -31,7 +31,7 @@ final class ScanTests: AppTest {
 
         see(app.buttons["1 noch zu benennen"]).tap()
         see(app.staticTexts["Barcode 2000000000008"]).tap()
-        see(app.navigationBars["Artikel benennen"])
+        see(app.navigationBars["Benennen"])
         shot("H Benennen")
         type("Quittengelee", into: app.textFields["Name, z. B. Bremsbeläge"])
         app.buttons["Speichern"].tap()
