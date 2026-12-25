@@ -23,7 +23,8 @@ struct ScanView: View {
 
     @State private var lines: [Line] = []
     /// Scanning can be faster than the answers, so the codes wait for each other.
-    @State private var waiting: [String] = []
+    /// Each keeps whether it is taken out, because the mode can change in the meantime.
+    @State private var waiting: [(code: String, take: Bool)] = []
     @State private var busy = false
     @State private var booked = 0
     @State private var failed = 0
@@ -218,14 +219,14 @@ struct ScanView: View {
             }
             return
         }
-        waiting.append(code)
+        waiting.append((code, mode == .take))
         guard !busy else { return }
         busy = true
         Task {
             while !waiting.isEmpty {
                 let next = waiting.removeFirst()
                 do {
-                    try await book(next)
+                    try await book(next.code, take: next.take)
                 } catch is CancellationError {
                 } catch {
                     failed += 1
@@ -236,8 +237,7 @@ struct ScanView: View {
         }
     }
 
-    private func book(_ code: String) async throws {
-        let take = mode == .take
+    private func book(_ code: String, take: Bool) async throws {
         // The label of a place chooses that place.
         if Format.code(in: code) != nil, case .place(let id) = try await session.resolve(code) {
             stored = id

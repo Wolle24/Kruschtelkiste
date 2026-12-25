@@ -42,7 +42,7 @@
     lines = [line, ...lines.filter((l) => !same(l))]
   }
 
-  async function book(code: string) {
+  async function book(code: string, take: boolean) {
     const label = shortCode(code)
     if (label) {
       const target = await api<{ type: string; id: number }>('GET', '/codes/' + label)
@@ -60,8 +60,10 @@
   function scan(code: string) {
     if (!code.trim()) return
     waiting++
+    // Leaving for the other page must not turn a purchase into a withdrawal.
+    const out = take
     queue = queue.then(async () => {
-      await attempt(() => book(code.trim()))
+      await attempt(() => book(code.trim(), out))
       waiting--
     })
   }
