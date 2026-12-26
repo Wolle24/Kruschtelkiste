@@ -36,6 +36,17 @@ class AppTest: XCTestCase {
         element.typeText(text)
     }
 
+    /// Folds a place open and waits for a place in it.
+    func unfold(_ place: String, _ child: String) {
+        let arrow = see(app.buttons["Orte in \(place)"])
+        // A slow simulator can lose a tap. Only tap again while it is still closed.
+        for _ in 1...3 where arrow.value as? String == "eingeklappt" {
+            arrow.tap()
+            if app.staticTexts[child].waitForExistence(timeout: 5) { break }
+        }
+        see(app.staticTexts[child])
+    }
+
     func signIn() {
         type("http://localhost:8080", into: app.textFields["Adresse, z. B. lager.example.de"])
         type("test", into: app.textFields["Name"])

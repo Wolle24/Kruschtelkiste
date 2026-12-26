@@ -18,7 +18,7 @@ final class PadTests: AppTest {
         shot("0 Start quer")
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
-        see(app.buttons["Orte in Hobbyraum"]).tap()
+        unfold("Hobbyraum", "Box 1")
         see(app.staticTexts["Box 1"]).tap()
         see(app.steppers["Menge von Bremsbeläge"])
         XCTAssertTrue(app.staticTexts["Hobbyraum"].firstMatch.isHittable)
