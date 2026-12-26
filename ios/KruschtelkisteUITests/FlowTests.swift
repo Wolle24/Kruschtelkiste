@@ -123,6 +123,8 @@ final class FlowTests: AppTest {
         app.tabBars.buttons["Suchen"].tap()
         see(app.staticTexts["Bremsbeläge"])
         see(app.staticTexts["Mini-Drohne"])
+        // The tags stand below the name.
+        see(app.staticTexts["Schlagwörter: Bike"])
         see(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'M4'")).firstMatch)
         shot("2 Suche")
         let bike = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bike'")).firstMatch

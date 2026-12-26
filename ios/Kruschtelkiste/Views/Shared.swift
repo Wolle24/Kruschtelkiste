@@ -130,6 +130,20 @@ struct LowBadge: View {
     }
 }
 
+/// The tags of an item, small below its name in a list.
+struct TagLine: View {
+    let tags: [String]
+
+    var body: some View {
+        if !tags.isEmpty {
+            let names = tags.joined(separator: ", ")
+            Text("\(Image(systemName: "tag")) \(names)")
+                .font(.caption).foregroundStyle(.secondary)
+                .accessibilityLabel("Schlagwörter: \(names)")
+        }
+    }
+}
+
 struct ItemRow: View {
     let found: FoundItem
 
@@ -138,6 +152,7 @@ struct ItemRow: View {
             Thumb(name: found.item.photo, symbol: "shippingbox")
             VStack(alignment: .leading, spacing: 2) {
                 Text(found.item.name).font(.headline)
+                TagLine(tags: found.item.tags)
                 if found.places.isEmpty {
                     Text("Liegt gerade nirgends").font(.subheadline).foregroundStyle(.secondary)
                 }
