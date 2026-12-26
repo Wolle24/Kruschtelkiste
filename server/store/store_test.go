@@ -213,6 +213,31 @@ func TestLocationRules(t *testing.T) {
 	}
 }
 
+func TestPlacesSortByNumber(t *testing.T) {
+	f := open(t)
+	shelf := f.place("Sideboard", 0)
+	for _, name := range []string{"Box 10", "Fach 2b", "box 9", "Box 1", "Box 02", "Fach 2a", "Box 13", "Box", "Fach 10"} {
+		f.place(name, shelf)
+	}
+	want := []string{"Box", "Box 1", "Box 02", "box 9", "Box 10", "Box 13", "Fach 2a", "Fach 2b", "Fach 10"}
+	names := func(places []Location) (out []string) {
+		for _, l := range places {
+			out = append(out, l.Name)
+		}
+		return
+	}
+	d, err := f.Location(shelf)
+	f.ok(err)
+	if got := names(d.Children); !slices.Equal(got, want) {
+		t.Errorf("children = %q, want %q", got, want)
+	}
+	all, err := f.Locations()
+	f.ok(err)
+	if got := names(all); !slices.Equal(got, append(want, "Sideboard")) {
+		t.Errorf("all = %q", got)
+	}
+}
+
 func TestSearch(t *testing.T) {
 	f := open(t)
 	id := f.item(ItemInput{Name: "Öl für die Kette", Tags: []string{"Bike"}})

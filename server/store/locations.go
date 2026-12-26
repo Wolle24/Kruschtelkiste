@@ -49,7 +49,7 @@ func scanLocation(scan func(...any) error) (l Location, err error) {
 }
 
 func (s *Store) Locations() ([]Location, error) {
-	return collect(s.db, scanLocation, locationSelect+"ORDER BY l.name COLLATE NOCASE, l.id")
+	return collect(s.db, scanLocation, locationSelect+"ORDER BY l.name COLLATE BYNUMBER, l.id")
 }
 
 func (s *Store) Location(id int64) (d LocationDetail, err error) {
@@ -59,7 +59,7 @@ func (s *Store) Location(id int64) (d LocationDetail, err error) {
 	if d.Path, err = locationPath(s.db, id); err != nil {
 		return
 	}
-	d.Children, err = collect(s.db, scanLocation, locationSelect+"WHERE l.parent_id = ? ORDER BY l.name COLLATE NOCASE, l.id", id)
+	d.Children, err = collect(s.db, scanLocation, locationSelect+"WHERE l.parent_id = ? ORDER BY l.name COLLATE BYNUMBER, l.id", id)
 	if err != nil {
 		return
 	}
