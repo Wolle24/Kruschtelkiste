@@ -87,7 +87,7 @@ struct PlaceView: View {
     let id: Int
 
     private enum Sheet: Identifiable {
-        case item, place, inventory, labels, tags([Item]), edit(Place)
+        case item, place, inventory, labels, move([StoredItem]), tags([Item]), edit(Place)
         var id: String { String(describing: self) }
     }
     @State private var sheet: Sheet?
@@ -101,6 +101,7 @@ struct PlaceView: View {
                 case .place: PlaceForm(parent: id)
                 case .inventory: InventoryView(id: id)
                 case .labels: LabelPicker(place: id)
+                case .move(let contents): MoveForm(from: id, contents: contents)
                 case .tags(let items): TagsForm(items: items, all: true)
                 case .edit(let place): PlaceForm(place: place)
                 }
@@ -174,9 +175,48 @@ struct PlaceView: View {
                             edit: { sheet = .edit(detail.place) }, leave: { if let closeColumn { closeColumn() } else { dismiss() } }) {
                     Button("Inventar", systemImage: "checklist") { sheet = .inventory }
                     if !detail.contents.isEmpty {
+                        Button("Umlagern", systemImage: "arrow.right.arrow.left") { sheet = .move(detail.contents) }
                         Button("Schlagwörter ändern", systemImage: "tag") { sheet = .tags(detail.contents.map(\.item)) }
                     }
                     Button("Etiketten für den Inhalt", systemImage: "printer.dotmatrix") { sheet = .labels }
+                }
+            }
+        }
+    }
+}
+
+/// Moves several items at once out of a place. Shown in a sheet, every item starts out chosen.
+private struct MoveForm: View {
+    @Environment(Session.self) private var session
+    let from: Int
+    let contents: [StoredItem]
+    @State private var chosen: Set<Int>
+    @State private var to: Int?
+
+    init(from: Int, contents: [StoredItem]) {
+        self.from = from
+        self.contents = contents
+        _chosen = State(initialValue: Set(contents.map(\.id)))
+    }
+
+    private struct Move: Encodable { let items: [Int]; let to: Int }
+
+    var body: some View {
+        FormSheet(title: "Umlagern", canSave: to != nil && !chosen.isEmpty) {
+            guard let to else { return nil }
+            try await session.send("POST", "/locations/\(from)/move", Move(items: contents.map(\.id).filter(chosen.contains), to: to))
+            return nil
+        } fields: {
+            Section { ScannedPlacePicker(title: "Neuer Ort", selection: $to) }
+            Section {
+                ForEach(contents) { content in
+                    CheckRow(title: content.item.name, detail: Format.amount(content.qty, of: content.item), on: chosen.contains(content.id)) {
+                        chosen.formSymmetricDifference([content.id])
+                    }
+                }
+            } header: {
+                CheckHeader(title: "\(chosen.count) von \(contents.count) Artikeln", all: chosen.count == contents.count) {
+                    chosen = chosen.count == contents.count ? [] : Set(contents.map(\.id))
                 }
             }
         }

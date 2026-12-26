@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Button } from '$lib/components/ui/button'
-  import { Checkbox } from '$lib/components/ui/checkbox'
   import X from '@lucide/svelte/icons/x'
   import { api, attempt, say, type Item } from '../lib.svelte'
+  import ItemChoice from './ItemChoice.svelte'
   import Sheet from './Sheet.svelte'
   import TagInput from './TagInput.svelte'
 
@@ -47,22 +47,7 @@
 </script>
 
 <Sheet bind:open title="Schlagwörter ändern" action="Ändern" {busy} {submit}>
-  <div>
-    <div class="mb-2 flex items-center justify-between">
-      <span class="text-sm font-medium">{chosen.length} von {items.length} Artikeln</span>
-      <Button variant="ghost" size="sm" onclick={() => (chosen = chosen.length === items.length ? [] : items.map((i) => i.id))}>
-        {chosen.length === items.length ? 'Keinen auswählen' : 'Alle auswählen'}</Button>
-    </div>
-    <ul class="max-h-52 overflow-y-auto rounded-2xl border px-3 py-1">
-      {#each items as i (i.id)}
-        <li class="flex items-center gap-3">
-          <Checkbox id="t{i.id}" class="size-5" checked={chosen.includes(i.id)}
-            onCheckedChange={(on) => (chosen = on ? [...chosen, i.id] : chosen.filter((c) => c !== i.id))} />
-          <label for="t{i.id}" class="min-w-0 flex-1 py-2 text-sm wrap-anywhere">{i.name}{#if i.tags.length}<span class="quiet block">{i.tags.join(', ')}</span>{/if}</label>
-        </li>
-      {/each}
-    </ul>
-  </div>
+  <ItemChoice bind:chosen {items} detail={(i) => i.tags.join(', ')} />
   <TagInput bind:value={add} label="Hinzufügen" />
   {#if present.length}
     <div role="group" aria-label="Entfernen">

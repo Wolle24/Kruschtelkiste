@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as Breadcrumb from '$lib/components/ui/breadcrumb'
   import { Button } from '$lib/components/ui/button'
+  import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left'
   import ClipboardCheck from '@lucide/svelte/icons/clipboard-check'
   import PackageOpen from '@lucide/svelte/icons/package-open'
   import PackagePlus from '@lucide/svelte/icons/package-plus'
@@ -14,6 +15,7 @@
   import Row from '../parts/Row.svelte'
   import Rows from '../parts/Rows.svelte'
   import { api, ask, attempt, go, loadPlaces, type LocationDetail } from '../lib.svelte'
+  import MoveSheet from '../parts/MoveSheet.svelte'
   import Photo from '../parts/Photo.svelte'
   import Stepper from '../parts/Stepper.svelte'
   import TagSheet from '../parts/TagSheet.svelte'
@@ -22,6 +24,7 @@
   let { id }: { id: number } = $props()
   let place = $state<LocationDetail | null>(null)
   let tagging = $state(false)
+  let moving = $state(false)
   const load = async () => {
     place = await api('GET', `/locations/${id}`)
     await loadPlaces()
@@ -58,7 +61,8 @@
       <div class="mb-1 flex flex-wrap items-center justify-between gap-x-2">
         <h2 class="section-title">Inhalt</h2>
         {#if place.contents.length}
-          <div class="flex gap-1">
+          <div class="-mx-2 flex flex-wrap">
+            <Button variant="ghost" size="sm" onclick={() => (moving = true)}><ArrowRightLeft /> Umlagern</Button>
             <Button variant="ghost" size="sm" onclick={() => (tagging = true)}><Tag /> Schlagwörter</Button>
             <Button variant="ghost" size="sm" href="/etiketten?liste={id}"><Printer /> Etiketten</Button>
           </div>
@@ -111,5 +115,6 @@
       </div>
     </aside>
   </div>
+  <MoveSheet bind:open={moving} {place} changed={load} />
   <TagSheet bind:open={tagging} items={place.contents} all changed={load} />
 {/if}
