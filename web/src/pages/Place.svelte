@@ -18,6 +18,7 @@
   import MoveSheet from '../parts/MoveSheet.svelte'
   import Photo from '../parts/Photo.svelte'
   import Stepper from '../parts/Stepper.svelte'
+  import TagLine from '../parts/TagLine.svelte'
   import TagSheet from '../parts/TagSheet.svelte'
   import Thumb from '../parts/Thumb.svelte'
 
@@ -75,9 +76,12 @@
               <Thumb photo={c.photo} />
               <!-- The name keeps the full width as long as the row is narrow. -->
               <div class="flex min-w-0 flex-1 flex-col gap-2 @2xl:flex-row @2xl:items-center @2xl:justify-between">
-                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <a class="font-medium wrap-anywhere hover:underline" href="/artikel/{c.id}">{c.name}</a>
-                  {#if c.low}<Low />{/if}
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <a class="font-medium wrap-anywhere hover:underline" href="/artikel/{c.id}">{c.name}</a>
+                    {#if c.low}<Low />{/if}
+                  </div>
+                  <TagLine tags={c.tags} />
                 </div>
                 <div class="flex shrink-0"><Stepper item={c} place={id} qty={c.qty} changed={load} /></div>
               </div>

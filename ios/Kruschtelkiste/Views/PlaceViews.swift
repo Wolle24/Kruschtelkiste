@@ -130,6 +130,7 @@ struct PlaceView: View {
                                 NavigationLink(value: Step(route: .item(content.id), page: page)) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(content.item.name).font(.headline)
+                                        TagLine(tags: content.item.tags)
                                         if content.item.low { LowBadge() }
                                     }
                                 }
