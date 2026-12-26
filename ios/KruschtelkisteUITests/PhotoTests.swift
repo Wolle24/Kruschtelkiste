@@ -1,0 +1,32 @@
+import XCTest
+
+/// A new place gets its photo in the same form, here from the sample pictures of the simulator.
+final class PhotoTests: AppTest {
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad)
+    }
+
+    func testNewPlaceWithPhoto() {
+        if app.textFields["Adresse, z. B. lager.example.de"].waitForExistence(timeout: 5) { signIn() }
+        see(app.buttons["Ort anlegen"]).tap()
+        // Return closes the keyboard.
+        type("Fotokiste\n", into: app.textFields["Name, z. B. Box 1"])
+        see(app.buttons["Bild aus der Mediathek"]).tap()
+        let picture = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'")).firstMatch
+        see(picture)
+        // The pictures cannot be tapped while the sheet slides in.
+        sleep(2)
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        see(app.images["Gewähltes Foto"])
+        XCTAssertEqual(app.textFields["Name, z. B. Box 1"].value as? String, "Fotokiste")
+        sleep(1)
+        shot("I Ort mit Foto anlegen")
+        app.buttons["Speichern"].tap()
+        XCTAssertTrue(app.navigationBars["Ort anlegen"].waitForNonExistence(timeout: 10))
+        see(app.staticTexts["Fotokiste"].firstMatch).tap()
+        see(app.navigationBars["Fotokiste"])
+        see(app.buttons["Foto vergrößern"])
+        sleep(2)
+        shot("J Neuer Ort")
+    }
+}

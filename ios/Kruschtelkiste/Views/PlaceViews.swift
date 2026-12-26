@@ -233,6 +233,8 @@ struct PlaceForm: View {
     @Environment(Session.self) private var session
     private let id: Int?
     @State private var input: PlaceInput
+    @State private var photo: UIImage?
+    @State private var source: PhotoSource?
 
     init(parent: Int?) {
         id = nil
@@ -250,12 +252,21 @@ struct PlaceForm: View {
                 try await session.send("PUT", "/locations/\(id)", input)
                 return nil
             }
-            return "/locations/\(try await session.create("/locations", input))"
+            let path = "/locations/\(try await session.create("/locations", input))"
+            // The place is saved by now, so a failed photo must not keep the form open for a second try.
+            if let photo { await session.attempt { try await session.setPhoto(photo, at: path) } }
+            return path
         } fields: {
-            TextField("Name, z. B. Box 1", text: $input.name)
-            PlacePicker(title: "Liegt in", empty: "Ganz oben", without: id, selection: $input.parentId)
-            TextField("Notiz", text: $input.notes, axis: .vertical).lineLimit(2...6)
+            Section {
+                TextField("Name, z. B. Box 1", text: $input.name)
+                if id == nil { NewPhotoRows(source: $source, photo: photo) }
+            }
+            Section {
+                PlacePicker(title: "Liegt in", empty: "Ganz oben", without: id, selection: $input.parentId)
+                TextField("Notiz", text: $input.notes, axis: .vertical).lineLimit(2...6)
+            }
         }
+        .photoSource($source) { photo = $0 }
     }
 }
 
