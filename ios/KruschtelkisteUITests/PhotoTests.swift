@@ -16,7 +16,11 @@ final class PhotoTests: AppTest {
         see(picture)
         // The pictures cannot be tapped while the sheet slides in.
         sleep(2)
-        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // A slow simulator can lose a tap. Only tap again while the pictures are still there.
+        for _ in 1...3 where picture.exists {
+            picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if app.images["Gewähltes Foto"].waitForExistence(timeout: 20) { break }
+        }
         see(app.images["Gewähltes Foto"])
         XCTAssertEqual(app.textFields["Name, z. B. Box 1"].value as? String, "Fotokiste")
         sleep(1)
