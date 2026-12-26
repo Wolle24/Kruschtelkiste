@@ -8,12 +8,12 @@ final class PhotoTests: AppTest {
 
     func testNewPlaceWithPhoto() {
         if app.textFields["Adresse, z. B. lager.example.de"].waitForExistence(timeout: 5) { signIn() }
-        see(app.buttons["Ort anlegen"]).tap()
+        let name = app.textFields["Name, z. B. Box 1"]
+        tap(app.buttons["Ort anlegen"], toOpen: name)
         // Return closes the keyboard.
-        type("Fotokiste\n", into: app.textFields["Name, z. B. Box 1"])
-        see(app.buttons["Bild aus der Mediathek"]).tap()
+        type("Fotokiste\n", into: name)
         let picture = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'")).firstMatch
-        see(picture)
+        tap(app.buttons["Bild aus der Mediathek"], toOpen: picture)
         // The pictures cannot be tapped while the sheet slides in.
         sleep(2)
         // A slow simulator can lose a tap. Only tap again while the pictures are still there.
