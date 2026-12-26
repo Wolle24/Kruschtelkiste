@@ -18,8 +18,9 @@
 
 <Labelled {label}>
   {#snippet children(id)}
-    <Select.Root {id} class="w-full" bind:value>
-      <Select.Option value={null}>{empty}</Select.Option>
+    <!-- An option for null would never show up as selected. -->
+    <Select.Root {id} class="w-full" bind:value={() => value ?? 0, (id) => (value = id || null)}>
+      <Select.Option value={0}>{empty}</Select.Option>
       {#each options as o (o.place.id)}<Select.Option value={o.place.id}>{o.path}</Select.Option>{/each}
     </Select.Root>
   {/snippet}

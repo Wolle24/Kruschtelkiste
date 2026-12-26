@@ -35,7 +35,7 @@
   <PlaceSelect bind:value {label} />
   <InputGroup.Root>
     <InputGroup.Addon><QrCode /></InputGroup.Addon>
-    <InputGroup.Input aria-label="Etikett des Ortes" placeholder="Etikett scannen oder Kurzcode, dann Enter" autocomplete="off"
+    <InputGroup.Input aria-label="Etikett des Ortes" placeholder="Scannen oder Kurzcode + Enter" autocomplete="off"
       autocapitalize="characters" enterkeyhint="done" bind:value={text} onkeydown={key} />
   </InputGroup.Root>
   <ScanCamera bind:on={camera} found={scan} />

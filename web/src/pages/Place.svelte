@@ -61,7 +61,7 @@
       <div class="mb-1 flex flex-wrap items-center justify-between gap-x-2">
         <h2 class="section-title">Inhalt</h2>
         {#if place.contents.length}
-          <div class="flex flex-wrap gap-1">
+          <div class="-mx-2 flex flex-wrap">
             <Button variant="ghost" size="sm" onclick={() => (moving = true)}><ArrowRightLeft /> Umlagern</Button>
             <Button variant="ghost" size="sm" onclick={() => (tagging = true)}><Tag /> Schlagwörter</Button>
             <Button variant="ghost" size="sm" href="/etiketten?liste={id}"><Printer /> Etiketten</Button>
