@@ -12,7 +12,7 @@
   import TagInput from '../parts/TagInput.svelte'
   import Toggle from '../parts/Toggle.svelte'
   import { api, ask, attempt, go, parseQty, pathText, say, showQty, shrink, type ItemDetail, type ItemWithPlaces } from '../lib.svelte'
-  import PhotoPick from '../parts/PhotoPick.svelte'
+  import NewPhoto from '../parts/NewPhoto.svelte'
   import PlaceSelect from '../parts/PlaceSelect.svelte'
 
   let { id }: { id?: number } = $props()
@@ -33,11 +33,6 @@
   let qty = $state('1')
   let level = $state(2)
   let photo = $state<File | null>(null)
-  const preview = $derived(photo && URL.createObjectURL(photo))
-  $effect(() => {
-    const old = preview
-    return () => { if (old) URL.revokeObjectURL(old) }
-  })
   // svelte-ignore state_referenced_locally
   let ready = $state(!id)
   let busy = $state(false)
@@ -157,14 +152,7 @@
         {:else if place}
           <LevelSelect bind:value={level} />
         {/if}
-        <div>
-          <div class="mb-3 text-sm font-medium">Foto</div>
-          {#if preview}<img class="mb-3 max-h-72 w-full rounded-2xl object-cover" src={preview} alt="Gewähltes Foto" />{/if}
-          <div class="flex flex-wrap gap-2">
-            <PhotoPick picked={(file) => (photo = file)} {busy} />
-            {#if photo}<Button variant="ghost" size="sm" onclick={() => (photo = null)}>Entfernen</Button>{/if}
-          </div>
-        </div>
+        <NewPhoto bind:photo {busy} />
       {/if}
     </div>
 

@@ -16,6 +16,19 @@ struct PhotoButtons: View {
     }
 }
 
+/// The rows in a form for something that is not saved yet, with the picked photo below.
+struct NewPhotoRows: View {
+    @Binding var source: PhotoSource?
+    let photo: UIImage?
+
+    var body: some View {
+        PhotoButtons(source: $source)
+        if let photo {
+            Image(uiImage: photo).resizable().scaledToFit().frame(maxHeight: 160).accessibilityLabel("Gewähltes Foto")
+        }
+    }
+}
+
 extension View {
     /// Opens the camera or the photo library.
     func photoSource(_ source: Binding<PhotoSource?>, picked: @escaping (UIImage) -> Void) -> some View {
