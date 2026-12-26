@@ -36,6 +36,17 @@ class AppTest: XCTestCase {
         element.typeText(text)
     }
 
+    /// Taps something and waits for what it opens.
+    func tap(_ element: XCUIElement, toOpen target: XCUIElement, _ line: UInt = #line) {
+        see(element, line)
+        // A slow simulator can lose a tap. Only tap again while nothing covers the element.
+        for _ in 1...3 where element.exists && element.isHittable {
+            element.tap()
+            if target.waitForExistence(timeout: 15) { return }
+        }
+        see(target, line)
+    }
+
     /// Folds a place open and waits for a place in it.
     func unfold(_ place: String, _ child: String) {
         let arrow = see(app.buttons["Orte in \(place)"])

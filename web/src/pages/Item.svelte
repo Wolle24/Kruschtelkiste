@@ -73,7 +73,7 @@
 
 {#if item}
   <Head title={item.name}>
-    <Button onclick={() => show('add')}><Plus /> Einlagern</Button>
+    <Button onclick={() => show('add')}><Plus /> Neue Ware einlagern</Button>
     {#if item.unnamed}<Button variant="secondary" href="/artikel/{id}/bearbeiten">Benennen</Button>{/if}
     <More edit="/artikel/{id}/bearbeiten" {remove} />
   </Head>
@@ -144,7 +144,7 @@
     </aside>
   </div>
 
-  <Sheet bind:open title={what === 'move' ? 'Umlagern' : 'Einlagern'} text={what === 'move' && from ? `Aus ${pathText(from.path)}` : ''}
+  <Sheet bind:open title={what === 'move' ? 'Umlagern' : 'Neue Ware einlagern'} text={what === 'move' && from ? `Aus ${pathText(from.path)}` : ''}
     action={what === 'move' ? 'Umlagern' : 'Einlagern'} {submit}>
     <PlaceScan bind:value={to} label={what === 'move' ? 'Neuer Ort' : 'Ort'} />
     {#if item.counting === 'exact'}

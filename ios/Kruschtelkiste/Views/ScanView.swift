@@ -407,7 +407,9 @@ private struct PlaceScanView: View {
                 }
                 .padding()
             }
-            .pageBackground()
+            // Not pageBackground: that would leave the field behind the keyboard.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { Color(.systemGroupedBackground).ignoresSafeArea() }
             .navigationTitle("Ort scannen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }

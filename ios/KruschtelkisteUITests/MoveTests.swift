@@ -32,6 +32,7 @@ final class MoveTests: AppTest {
         see(app.navigationBars["Ort scannen"])
         type(ProcessInfo.processInfo.environment["BOX_CODE"] ?? "", into: app.textFields["Kurzcode"])
         shot("K Ort scannen")
+        XCTAssertTrue(app.buttons["Übernehmen"].isHittable, "Die Tastatur verdeckt das Feld")
         app.buttons["Übernehmen"].tap()
         XCTAssertTrue(app.navigationBars["Ort scannen"].waitForNonExistence(timeout: 10))
         sleep(1)
