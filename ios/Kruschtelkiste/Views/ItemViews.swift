@@ -223,12 +223,7 @@ struct ItemForm: View {
             if let item, item.unnamed == true { HeroPhoto(name: item.photo) }
             Section {
                 TextField("Name, z. B. Bremsbeläge", text: $input.name)
-                if item == nil {
-                    PhotoButtons(source: $source)
-                    if let photo {
-                        Image(uiImage: photo).resizable().scaledToFit().frame(maxHeight: 160).accessibilityLabel("Gewähltes Foto")
-                    }
-                }
+                if item == nil { NewPhotoRows(source: $source, photo: photo) }
             }
             if !similar.isEmpty {
                 Section("Gibt es schon. Meinst du einen davon?") {
