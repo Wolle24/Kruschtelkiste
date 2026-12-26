@@ -77,7 +77,7 @@ struct ItemView: View {
                         Label("Umlagern", systemImage: "arrow.right.arrow.left")
                     }
                 }
-                Button("An einem Ort einlagern", systemImage: "plus") { sheet = .add(item) }
+                Button("Neue Ware einlagern", systemImage: "plus") { sheet = .add(item) }
             }
             if !detail.movements.isEmpty {
                 Section("Verlauf") {
@@ -127,7 +127,7 @@ private struct StoreForm: View {
     private struct Move: Encodable { let from: Int; let to: Int; let qty: Double }
 
     var body: some View {
-        FormSheet(title: from == nil ? "Einlagern" : "Umlagern", canSave: place != nil) {
+        FormSheet(title: from == nil ? "Neue Ware einlagern" : "Umlagern", canSave: place != nil) {
             guard let place else { return nil }
             guard let qty = item.counting == .rough ? Double(level) : Format.parse(text) else {
                 throw Failure(text: "Die Menge ist keine Zahl.")
