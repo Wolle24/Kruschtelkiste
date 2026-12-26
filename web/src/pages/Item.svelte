@@ -17,7 +17,7 @@
   import Sheet from '../parts/Sheet.svelte'
   import { amount, api, ask, attempt, change, go, kinds, loadPlaces, parseQty, pathText, say, when, type ItemDetail, type Movement, type Place } from '../lib.svelte'
   import Photo from '../parts/Photo.svelte'
-  import PlaceSelect from '../parts/PlaceSelect.svelte'
+  import PlaceScan from '../parts/PlaceScan.svelte'
   import Stepper from '../parts/Stepper.svelte'
 
   let { id }: { id: number } = $props()
@@ -146,7 +146,7 @@
 
   <Sheet bind:open title={what === 'move' ? 'Umlagern' : 'Einlagern'} text={what === 'move' && from ? `Aus ${pathText(from.path)}` : ''}
     action={what === 'move' ? 'Umlagern' : 'Einlagern'} {submit}>
-    <PlaceSelect bind:value={to} label={what === 'move' ? 'Neuer Ort' : 'Ort'} />
+    <PlaceScan bind:value={to} label={what === 'move' ? 'Neuer Ort' : 'Ort'} />
     {#if item.counting === 'exact'}
       <Amount label="Menge" bind:value={qty} />
     {:else if what === 'add'}

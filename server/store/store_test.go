@@ -185,6 +185,40 @@ func TestMove(t *testing.T) {
 	}
 }
 
+func TestMoveAll(t *testing.T) {
+	f := open(t)
+	a, b := f.place("Box 1", 0), f.place("Box 2", 0)
+	screws := f.item(ItemInput{Name: "Schrauben", LocationID: &a, Qty: 5})
+	oil := f.item(ItemInput{Name: "Öl", Counting: Rough, LocationID: &a, Qty: 1})
+	stays := f.item(ItemInput{Name: "Drohne", LocationID: &a, Qty: 1})
+	f.ok(f.Add("test", screws, b, 2))
+	f.ok(f.Set("test", oil, b, 2))
+
+	f.refused(f.MoveAll("test", nil, a, b))
+	f.refused(f.MoveAll("test", []int64{screws}, a, a))
+	if err := f.MoveAll("test", []int64{screws}, a, 99); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown place: %v", err)
+	}
+	// One item that is not there any more keeps all of them where they are.
+	gone := f.item(ItemInput{Name: "Weg", LocationID: &b, Qty: 1})
+	f.refused(f.MoveAll("test", []int64{screws, gone}, a, b))
+	if d := f.total(screws, 7); len(d.Places) != 2 {
+		t.Fatalf("places = %+v", d.Places)
+	}
+
+	f.ok(f.MoveAll("test", []int64{screws, oil}, a, b))
+	if d := f.total(screws, 7); len(d.Places) != 1 || d.Places[0].LocationID != b {
+		t.Fatalf("places = %+v", d.Places)
+	}
+	// The fuller level wins.
+	if d := f.total(oil, 2); len(d.Places) != 1 {
+		t.Fatalf("places = %+v", d.Places)
+	}
+	if d := f.total(stays, 1); d.Places[0].LocationID != a {
+		t.Fatalf("places = %+v", d.Places)
+	}
+}
+
 func TestChangingCountingKeepsWhatIsThere(t *testing.T) {
 	f := open(t)
 	a := f.place("Box 1", 0)

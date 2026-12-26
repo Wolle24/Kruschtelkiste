@@ -142,7 +142,7 @@ private struct StoreForm: View {
             return nil
         } fields: {
             if let from { LabeledContent("Aus", value: Format.path(from.path)) }
-            PlacePicker(title: from == nil ? "Ort" : "Neuer Ort", selection: $place)
+            ScannedPlacePicker(title: from == nil ? "Ort" : "Neuer Ort", selection: $place)
             if item.counting == .exact {
                 AmountField(title: "Menge", text: $text)
             } else if from == nil {

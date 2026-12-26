@@ -9,6 +9,7 @@ Eine kleine Lagerverwaltung für Hobbyraum und Wohnung: Was liegt in welcher Box
 - Orte beliebig verschachteln, etwa Hobbyraum → Schrank → Oberes Fach → Box 1
 - Verschiedene Artikel in einer Box, derselbe Artikel in mehreren Boxen
 - Mengen buchen, umlagern und rückgängig machen, auf Wunsch nur grob: voll, wenig, leer
+- Einen Ort ganz oder teilweise ausräumen: Artikel auswählen, Etikett des neuen Ortes scannen, fertig
 - Inventarmodus: Inhalt einer Box durchgehen und Abweichungen gesammelt speichern
 - Einkäufe per Barcode ein- und ausbuchen: Jeder Scan zählt ein Stück, bekannte Ware landet an ihrem Platz
 - Neue Ware mit Name, Bild und Schlagwörtern aus [Open Food Facts](https://de.openfoodfacts.org), oder erst fotografieren und später benennen

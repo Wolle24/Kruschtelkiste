@@ -353,6 +353,96 @@ struct NamingView: View {
     }
 }
 
+/// Chooses a place from the list or by scanning its label.
+struct ScannedPlacePicker: View {
+    let title: String
+    @Binding var selection: Int?
+    @State private var scanning = false
+
+    var body: some View {
+        PlacePicker(title: title, selection: $selection)
+        Button("Etikett des Ortes scannen", systemImage: "qrcode.viewfinder") { scanning = true }
+            .sheet(isPresented: $scanning) { PlaceScanView { selection = $0 } }
+            .sensoryFeedback(.success, trigger: selection) { $1 != nil }
+    }
+}
+
+/// Reads the label of one place and closes.
+private struct PlaceScanView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let found: (Int) -> Void
+
+    @State private var allowed = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+    @State private var denied = false
+    @State private var typed = ""
+    @State private var busy = false
+    @State private var hint: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                if DataScannerViewController.isSupported && allowed {
+                    Scanner(active: !busy) { read($0) }.clipped()
+                } else if denied {
+                    ContentUnavailableView {
+                        Label("Kein Zugriff auf die Kamera", systemImage: "camera")
+                    } actions: {
+                        Link("Einstellungen öffnen", destination: URL(string: UIApplication.openSettingsURLString)!)
+                    }
+                } else {
+                    Spacer()
+                }
+                VStack(spacing: 12) {
+                    Text(hint ?? "Halte die Kamera auf das Etikett oder tippe den Kurzcode ein.")
+                        .font(.subheadline).foregroundStyle(hint == nil ? Color.secondary : .orange)
+                        .multilineTextAlignment(.center)
+                    HStack {
+                        TextField("Kurzcode", text: $typed)
+                            .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit { read(typed) }
+                        Button("Übernehmen") { read(typed) }.buttonStyle(.borderedProminent).disabled(busy || typed.isEmpty)
+                    }
+                }
+                .padding()
+            }
+            .pageBackground()
+            .navigationTitle("Ort scannen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+        }
+        .task {
+            guard !allowed, DataScannerViewController.isSupported else { return }
+            allowed = await AVCaptureDevice.requestAccess(for: .video)
+            denied = !allowed
+        }
+    }
+
+    private func read(_ text: String) {
+        guard !busy else { return }
+        guard let code = Format.code(in: text) else {
+            hint = "Das ist kein Etikett eines Ortes."
+            return
+        }
+        busy = true
+        Task {
+            do {
+                if case .place(let id) = try await session.resolve(code) {
+                    found(id)
+                    dismiss()
+                } else {
+                    hint = "Das Etikett gehört zu einem Artikel, nicht zu einem Ort."
+                }
+            } catch is CancellationError {
+            } catch {
+                hint = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+}
+
 private struct Scanner: UIViewControllerRepresentable {
     let active: Bool
     let found: (String) -> Void

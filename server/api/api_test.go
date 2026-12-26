@@ -75,6 +75,15 @@ func TestSetupAndUse(t *testing.T) {
 	if _, v := call("GET", "/api/items/1", token, ""); v["total"] != 1.0 {
 		t.Fatal(v)
 	}
+	if code, v := call("POST", "/api/locations", token, `{"name":"Box 2"}`); code != 200 || v["id"] != 2.0 {
+		t.Fatal(code, v)
+	}
+	if code, v := call("POST", "/api/locations/1/move", token, `{"items":[1],"to":2}`); code != 204 {
+		t.Fatal(code, v)
+	}
+	if _, v := call("GET", "/api/locations/2", token, ""); len(v["contents"].([]any)) != 1 {
+		t.Fatal(v)
+	}
 	if code, _ := call("POST", "/api/logout", token, ""); code != 204 {
 		t.Fatal(code)
 	}

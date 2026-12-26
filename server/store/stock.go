@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -143,35 +144,74 @@ func (s *Store) Move(user string, item, from, to int64, qty float64) error {
 		return Invalid("Der Artikel liegt schon dort.")
 	}
 	return s.tx(func(tx *sql.Tx) error {
-		var counting string
-		if err := tx.QueryRow("SELECT counting FROM items WHERE id = ?", item).Scan(&counting); err != nil {
-			return notFound(err)
-		}
 		source, err := currentQty(tx, item, from)
 		if err != nil {
 			return err
 		}
-		target, err := currentQty(tx, item, to)
-		if err != nil {
-			return err
-		}
-		if counting == Rough {
-			// A level cannot be split, so the whole lot moves.
-			qty, target = source, max(source, target)
-		} else {
-			target += qty
-		}
-		if qty <= 0 {
-			return Invalid("Bitte eine Menge über null angeben.")
-		}
-		if qty > source {
-			return Invalid("So viel liegt hier nicht mehr.")
-		}
-		if err := setQty(tx, user, item, from, source-qty, "move"); err != nil {
-			return err
-		}
-		return setQty(tx, user, item, to, target, "move")
+		return move(tx, user, item, from, to, source, qty)
 	})
+}
+
+// MoveAll takes everything there is of several items from one place to another in a single step.
+func (s *Store) MoveAll(user string, items []int64, from, to int64) error {
+	if from == to {
+		return Invalid("Die Artikel liegen schon dort.")
+	}
+	if len(items) == 0 {
+		return Invalid("Bitte mindestens einen Artikel auswählen.")
+	}
+	return s.tx(func(tx *sql.Tx) error {
+		for _, place := range []int64{from, to} {
+			if err := mustExist(tx, "locations", place); err != nil {
+				return err
+			}
+		}
+		for _, item := range items {
+			var name string
+			if err := tx.QueryRow("SELECT name FROM items WHERE id = ?", item).Scan(&name); err != nil {
+				return notFound(err)
+			}
+			source, err := currentQty(tx, item, from)
+			if err != nil {
+				return err
+			}
+			if source == 0 {
+				return Invalid(fmt.Sprintf("„%s“ liegt hier nicht mehr. Es wurde nichts umgelagert.", name))
+			}
+			if err := move(tx, user, item, from, to, source, source); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// move books qty out of one place, where source is what lies there, and into another.
+func move(tx *sql.Tx, user string, item, from, to int64, source, qty float64) error {
+	var counting string
+	if err := tx.QueryRow("SELECT counting FROM items WHERE id = ?", item).Scan(&counting); err != nil {
+		return notFound(err)
+	}
+	target, err := currentQty(tx, item, to)
+	if err != nil {
+		return err
+	}
+	if counting == Rough {
+		// A level cannot be split, so the whole lot moves.
+		qty, target = source, max(source, target)
+	} else {
+		target += qty
+	}
+	if qty <= 0 {
+		return Invalid("Bitte eine Menge über null angeben.")
+	}
+	if qty > source {
+		return Invalid("So viel liegt hier nicht mehr.")
+	}
+	if err := setQty(tx, user, item, from, source-qty, "move"); err != nil {
+		return err
+	}
+	return setQty(tx, user, item, to, target, "move")
 }
 
 // Inventory stores the counted quantities of one place in a single step.

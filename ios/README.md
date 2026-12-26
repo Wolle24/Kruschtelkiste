@@ -1,6 +1,6 @@
 # Kruschtelkiste für iPhone und iPad
 
-Die App braucht einen laufenden Kruschtelkiste-Server und iOS 17 oder neuer. Sie kann suchen, Etiketten scannen, Einkäufe per Barcode ein- und ausbuchen, Mengen buchen, umlagern, Inventar machen, Orte und Artikel anlegen, fotografieren und Etiketten über AirPrint drucken.
+Die App braucht einen laufenden Kruschtelkiste-Server und iOS 17 oder neuer. Sie kann suchen, Etiketten scannen, Einkäufe per Barcode ein- und ausbuchen, Mengen buchen, einzeln oder gesammelt umlagern, Inventar machen, Orte und Artikel anlegen, fotografieren und Etiketten über AirPrint drucken.
 
 Fotos, die du in der App aufnimmst, gehen direkt an deinen Server und landen nicht in der Mediathek.
 

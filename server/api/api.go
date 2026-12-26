@@ -64,6 +64,7 @@ func New(s *store.Store, setupCode string, lookup Lookup) http.Handler {
 	auth("PUT /api/locations/{id}", a.updateLocation)
 	auth("DELETE /api/locations/{id}", func(r *http.Request, _ store.User) (any, error) { return nil, withID(r, s.DeleteLocation) })
 	auth("POST /api/locations/{id}/inventory", a.inventory)
+	auth("POST /api/locations/{id}/move", a.moveAll)
 	auth("PUT /api/locations/{id}/photo", a.photo("locations"))
 
 	auth("GET /api/items", func(r *http.Request, _ store.User) (any, error) {
@@ -292,6 +293,18 @@ func (a *Server) move(r *http.Request, u store.User) (any, error) {
 		return nil, err
 	}
 	return nil, withID(r, func(id int64) error { return a.store.Move(u.Name, id, in.From, in.To, in.Qty) })
+}
+
+// moveAll takes the chosen items out of a place, each with everything that lies there.
+func (a *Server) moveAll(r *http.Request, u store.User) (any, error) {
+	in, err := decode[struct {
+		Items []int64 `json:"items"`
+		To    int64   `json:"to"`
+	}](r)
+	if err != nil {
+		return nil, err
+	}
+	return nil, withID(r, func(id int64) error { return a.store.MoveAll(u.Name, in.Items, id, in.To) })
 }
 
 func (a *Server) inventory(r *http.Request, u store.User) (any, error) {
