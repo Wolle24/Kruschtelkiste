@@ -37,6 +37,10 @@ Im Log steht ein Einrichtungscode. Öffne `http://DEIN-SERVER:8080` und lege dam
 
 Von außen sollte die App nur über HTTPS erreichbar sein, zum Beispiel über einen Cloudflare Tunnel auf Port 8080.
 
+Nach zehn Anmeldeversuchen in einer Minute muss ein Absender kurz warten. Hinter einem Tunnel oder Proxy erkennt der Server Absender an `CF-Connecting-IP`, sonst am letzten Eintrag in `X-Forwarded-For`. Fehlversuche stehen mit der Adresse im Log.
+
+Das Image wird jede Woche neu gebaut, damit es Sicherheitsupdates bekommt. Hol dir ab und zu die neueste Version: `docker compose pull && docker compose up -d`, in Dockge „Update“.
+
 | Umgebungsvariable | Vorgabe | Bedeutung |
 | --- | --- | --- |
 | `KRUSCHTEL_ADDR` | `:8080` | Adresse und Port im Container |

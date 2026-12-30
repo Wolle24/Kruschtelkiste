@@ -103,6 +103,63 @@ func TestLoginIsLimited(t *testing.T) {
 	}
 }
 
+func TestOthersCannotLockYouOut(t *testing.T) {
+	s, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	if _, err := s.CreateUser("Anna", "ein gutes Passwort", true); err != nil {
+		t.Fatal(err)
+	}
+	h := New(s, "", nil)
+	login := func(ip, name, password string) int {
+		r := httptest.NewRequest("POST", "/api/login", strings.NewReader(`{"name":"`+name+`","password":"`+password+`"}`))
+		r.RemoteAddr = "172.18.0.1:5000"
+		r.Header.Set("CF-Connecting-IP", ip)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	// Changing the name does not help.
+	for n := range perClient {
+		if code := login("203.0.113.9", "anna"+strings.Repeat("x", n), "falsch"); code != 401 {
+			t.Fatalf("attempt %d = %d", n, code)
+		}
+	}
+	if code := login("203.0.113.9", "neu", "falsch"); code != 429 {
+		t.Errorf("one more = %d", code)
+	}
+	if code := login("198.51.100.7", "Anna", "ein gutes Passwort"); code != 200 {
+		t.Errorf("Anna from elsewhere = %d", code)
+	}
+}
+
+func TestClient(t *testing.T) {
+	for _, c := range []struct{ remote, cloudflare, forwarded, want string }{
+		{"203.0.113.9:1", "", "", "203.0.113.9"},
+		{"203.0.113.9:1", "198.51.100.7", "198.51.100.7", "203.0.113.9"}, // not a proxy of ours
+		{"172.18.0.1:1", "198.51.100.7", "192.0.2.1", "198.51.100.7"},
+		{"[::ffff:172.18.0.1]:1", "198.51.100.7", "", "198.51.100.7"},
+		{"127.0.0.1:1", "", "192.0.2.1, 198.51.100.7", "198.51.100.7"},
+		{"192.168.1.5:1", "", "", "192.168.1.5"},
+		{"192.168.1.5:1", "kaputt\nx", "", "192.168.1.5"},
+		{"172.18.0.1:1", "2001:db8:1:2:3:4:5:6", "", "2001:db8:1:2::/64"},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = c.remote
+		if c.cloudflare != "" {
+			r.Header.Set("CF-Connecting-IP", c.cloudflare)
+		}
+		if c.forwarded != "" {
+			r.Header.Set("X-Forwarded-For", c.forwarded)
+		}
+		if got := client(r); got != c.want {
+			t.Errorf("%+v = %s", c, got)
+		}
+	}
+}
+
 func TestOtherSitesCannotWrite(t *testing.T) {
 	s, _ := store.Open(t.TempDir())
 	defer s.Close()

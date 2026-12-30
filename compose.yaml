@@ -6,6 +6,7 @@ services:
       - "8080:8080" # links der Port auf deinem Server
     volumes:
       - data:/data
+    mem_limit: 512m
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
