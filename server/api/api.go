@@ -4,6 +4,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,16 @@ const (
 	cookieName = "kruschtelkiste"
 	maxJSON    = 1 << 20
 	maxPhoto   = 10 << 20
+	// Names and passwords are short, and anybody can send them.
+	maxCredentials = 16 << 10
+
+	// Attempts per minute. The second limit slows down guessing from many addresses at once,
+	// and is high enough that a single one cannot lock a user out.
+	perClient = 10
+	perName   = 100
+	// Checking a password takes 19 MB of memory, so only a few run at the same time.
+	maxChecks = 2
+	maxWait   = 5 * time.Second
 )
 
 type Server struct {
@@ -31,6 +42,7 @@ type Server struct {
 	// setupCode is printed to the log, so only the operator can create the first user.
 	setupCode string
 	logins    limiter
+	checks    chan struct{}
 	lookup    Lookup
 }
 
@@ -39,7 +51,7 @@ type Lookup func(ctx context.Context, barcode string) (products.Product, error)
 
 // New returns the handler for everything below /api/.
 func New(s *store.Store, setupCode string, lookup Lookup) http.Handler {
-	a := &Server{store: s, setupCode: setupCode, lookup: lookup, logins: limiter{seen: map[string][]time.Time{}}}
+	a := &Server{store: s, setupCode: setupCode, lookup: lookup, logins: limiter{seen: map[string][]time.Time{}}, checks: make(chan struct{}, maxChecks)}
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/status", a.status)
 	m.HandleFunc("POST /api/setup", a.setup)
@@ -431,13 +443,13 @@ type credentials struct {
 }
 
 func (a *Server) setup(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxJSON)
+	r.Body = http.MaxBytesReader(w, r.Body, maxCredentials)
 	in, err := decode[credentials](r)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	if !a.logins.allow("setup") {
+	if !a.logins.allow("setup "+client(r), perClient) {
 		writeError(w, http.StatusTooManyRequests, "Zu viele Versuche. Bitte kurz warten.")
 		return
 	}
@@ -454,23 +466,40 @@ func (a *Server) setup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Server) login(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxJSON)
+	r.Body = http.MaxBytesReader(w, r.Body, maxCredentials)
 	in, err := decode[credentials](r)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	key := "login " + strings.ToLower(strings.TrimSpace(in.Name))
-	if !a.logins.allow(key) {
+	from := client(r)
+	// Hashed, so that a long name does not take up memory.
+	name := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(in.Name))))
+	byClient, byName := "login "+from, "name "+string(name[:])
+	if !a.logins.allow(byClient, perClient) || !a.logins.allow(byName, perName) {
 		writeError(w, http.StatusTooManyRequests, "Zu viele Versuche. Bitte eine Minute warten.")
 		return
 	}
+	select {
+	case a.checks <- struct{}{}:
+	case <-r.Context().Done():
+		return
+	case <-time.After(maxWait):
+		writeError(w, http.StatusServiceUnavailable, "Gerade melden sich zu viele an. Bitte gleich noch einmal versuchen.")
+		return
+	}
 	u, err := a.store.Authenticate(in.Name, in.Password)
+	<-a.checks
 	if err != nil {
+		if errors.Is(err, store.ErrLogin) {
+			// Without the name, because people sometimes type their password there.
+			log.Printf("Anmeldung fehlgeschlagen von %s", from)
+		}
 		fail(w, err)
 		return
 	}
-	a.logins.reset(key)
+	a.logins.reset(byClient)
+	a.logins.reset(byName)
 	a.startSession(w, r, u)
 }
 
@@ -513,7 +542,7 @@ func (a *Server) changePassword(r *http.Request, u store.User) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !a.logins.allow("password " + u.Name) {
+	if !a.logins.allow("password "+u.Name, perClient) {
 		return nil, store.Invalid("Zu viele Versuche. Bitte eine Minute warten.")
 	}
 	if _, err := a.store.Authenticate(u.Name, in.Old); errors.Is(err, store.ErrLogin) {
@@ -524,13 +553,13 @@ func (a *Server) changePassword(r *http.Request, u store.User) (any, error) {
 	return nil, a.store.SetPassword(u.Name, in.New)
 }
 
-// limiter allows ten attempts per key and minute.
+// limiter counts the attempts per key in the last minute.
 type limiter struct {
 	mu   sync.Mutex
 	seen map[string][]time.Time
 }
 
-func (l *limiter) allow(key string) bool {
+func (l *limiter) allow(key string, most int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	since := time.Now().Add(-time.Minute)
@@ -543,7 +572,7 @@ func (l *limiter) allow(key string) bool {
 	for len(recent) > 0 && recent[0].Before(since) {
 		recent = recent[1:]
 	}
-	if len(recent) >= 10 {
+	if len(recent) >= most {
 		return false
 	}
 	l.seen[key] = append(recent, time.Now())

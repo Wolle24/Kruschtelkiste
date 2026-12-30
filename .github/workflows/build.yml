@@ -5,6 +5,9 @@ on:
     tags: ["v*"]
     paths-ignore: ["ios/**", ".github/workflows/ios.yml"]
   pull_request:
+  # Once a week, so the image gets security updates of Go and its base image without a change here.
+  schedule:
+    - cron: "17 4 * * 1"
 permissions:
   contents: read
 jobs:
@@ -54,6 +57,8 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
+          # Ask for the newest base images instead of cached ones.
+          pull: true
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
