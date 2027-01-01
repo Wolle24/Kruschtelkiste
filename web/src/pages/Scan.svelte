@@ -24,8 +24,8 @@
   $effect(() => localStorage.setItem(key, String(place ?? '')))
   $effect(() => { if (place && app.places && !app.places.some((p) => p.id === place)) place = null })
 
-  /** One line for each item and place, the latest on top. `times` counts the scans in it. */
-  type Line = Scan & { place: number; times: number }
+  /** One line for each item and place, the latest on top. `times` counts the scans in it, `out` is a withdrawal. */
+  type Line = Scan & { place: number; times: number; out: boolean }
   let lines = $state<Line[]>([])
   let text = $state('')
   let waiting = $state(0)
@@ -34,11 +34,11 @@
   const mouse = matchMedia('(pointer: fine)').matches
   $effect(() => { if (mouse) field?.focus() })
 
-  function show(done: Scan) {
+  function show(done: Scan, out: boolean) {
     const at = done.path[done.path.length - 1].id
     const same = (l: Line) => l.item.id === done.item.id && l.place === at
     const old = lines.find(same)
-    const line = { ...done, created: done.created || !!old?.created, place: at, times: (old?.times ?? 0) + 1 }
+    const line = { ...done, created: done.created || !!old?.created, place: at, out, times: (old?.times ?? 0) + 1 }
     lines = [line, ...lines.filter((l) => !same(l))]
   }
 
@@ -52,7 +52,7 @@
       }
     }
     if (!take && !place) throw new Error('Bitte zuerst den Ort wählen, an den die Ware kommt.')
-    show(await api<Scan>('POST', '/scans', { code: label ?? code, location_id: place, take }))
+    show(await api<Scan>('POST', '/scans', { code: label ?? code, location_id: place, take }), take)
   }
 
   // A hand scanner can be faster than the answer, so the scans wait for each other.
@@ -90,6 +90,16 @@
       lines = lines.filter((l) => l !== line)
     }, 'Rückgängig gemacht')
 
+  // The same thing can lie in several places, and the scan only guesses which one it came from.
+  const others = (line: Line) => (line.out && line.movement ? line.item.places.filter((p) => p.location_id !== line.place) : [])
+
+  const takeFrom = (line: Line, from: number) =>
+    attempt(async () => {
+      await api('POST', `/movements/${line.movement}/undo`)
+      lines = lines.filter((l) => l !== line)
+      show(await api<Scan>('POST', '/scans', { code: line.item.code, location_id: from, take: true }), true)
+    }, 'Ort geändert')
+
   const photo = (line: Line, file: File) =>
     attempt(async () => {
       await api('PUT', `/items/${line.item.id}/photo`, await shrink(file))
@@ -103,7 +113,7 @@
       const { id } = await api<{ id: number }>('POST', '/items', { unnamed: true, location_id: place, qty: 1 })
       await attempt(() => api('PUT', `/items/${id}/photo`, picture))
       const item = await api<ItemDetail>('GET', `/items/${id}`)
-      show({ item, path: item.places[0].path, qty: 1, movement: item.movements[0].id, created: true, lookup: '' })
+      show({ item, path: item.places[0].path, qty: 1, movement: item.movements[0].id, created: true, lookup: '' }, false)
     }, 'Eingebucht')
 
   const missing = { missing: 'Open Food Facts kennt es nicht.', failed: 'Open Food Facts war nicht erreichbar.' }
@@ -117,8 +127,10 @@
   </Head>
 
   <div class="panel grid gap-5 p-5">
-    <PlaceSelect bind:value={place} label={take ? 'Aus' : 'Neues kommt nach'} empty={take ? 'Egal, woher' : 'Bitte wählen'} />
-    {#if !take}<p class="quiet -mt-2">Was hier oder weiter innen schon einen Platz hat, wird dort eingebucht.</p>{/if}
+    <PlaceSelect bind:value={place} label={take ? 'Zuerst aus' : 'Neues kommt nach'} empty={take ? 'Egal, woher' : 'Bitte wählen'} />
+    {#if !take || place}<p class="quiet -mt-2">
+      {take ? 'Liegt es dort nicht, wird es an seinem Platz ausgebucht.' : 'Was hier oder weiter innen schon einen Platz hat, wird dort eingebucht.'}
+    </p>{/if}
     <form onsubmit={send} class="flex gap-2">
       <InputGroup.Root>
         <InputGroup.Addon><ScanBarcode /></InputGroup.Addon>
@@ -155,6 +167,14 @@
               <Stepper item={l.item} place={l.place} qty={l.qty} changed={() => refresh(l)} />
               {#if l.movement}<Button variant="ghost" size="sm" onclick={() => undo(l)}><Undo2 /> Rückgängig</Button>{/if}
             </div>
+            {#if others(l).length}
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="quiet">Woanders entnommen?</span>
+                {#each others(l) as p (p.location_id)}
+                  <Button variant="secondary" size="sm" class="h-auto min-h-8 whitespace-normal" onclick={() => takeFrom(l, p.location_id)}>{pathText(p.path)}</Button>
+                {/each}
+              </div>
+            {/if}
             {#if l.item.unnamed && !l.item.photo}<div class="flex flex-wrap gap-2"><PhotoPick picked={(file) => photo(l, file)} /></div>{/if}
           </div>
         </Row>
