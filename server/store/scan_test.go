@@ -75,6 +75,32 @@ func TestScanInAndOut(t *testing.T) {
 	}
 }
 
+func TestScanOutPrefersThePlace(t *testing.T) {
+	f := open(t)
+	cellar := f.place("Keller", 0)
+	shelf := f.place("Regal", cellar)
+	kitchen := f.place("Küche", 0)
+	hall := f.place("Flur", 0)
+	id := f.item(ItemInput{Name: "Nudeln", Barcodes: []string{jam}, LocationID: &cellar, Qty: 1})
+	f.ok(f.Add("test", id, shelf, 2))
+	f.ok(f.Add("test", id, kitchen, 4))
+
+	// The cellar itself, then the shelf in it, then elsewhere.
+	for n, want := range []string{"Keller", "Regal", "Regal", "Küche"} {
+		out, err := f.ScanOut("test", jam, &cellar)
+		f.ok(err)
+		if got := out.Path[len(out.Path)-1].Name; got != want {
+			t.Fatalf("scan %d: %s instead of %s", n, got, want)
+		}
+	}
+	// Nothing was ever in the hall.
+	out, err := f.ScanOut("test", jam, &hall)
+	f.ok(err)
+	if out.Path[0].Name != "Küche" || out.Qty != 2 {
+		t.Fatalf("%+v", out)
+	}
+}
+
 func TestScanRoughItems(t *testing.T) {
 	f := open(t)
 	a := f.place("Keller", 0)

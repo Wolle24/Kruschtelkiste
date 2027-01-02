@@ -11,7 +11,7 @@ Eine kleine Lagerverwaltung für Hobbyraum und Wohnung: Was liegt in welcher Box
 - Mengen buchen, umlagern und rückgängig machen, auf Wunsch nur grob: voll, wenig, leer
 - Einen Ort ganz oder teilweise ausräumen: Artikel auswählen, Etikett des neuen Ortes scannen, fertig
 - Inventarmodus: Inhalt einer Box durchgehen und Abweichungen gesammelt speichern
-- Einkäufe per Barcode ein- und ausbuchen: Jeder Scan zählt ein Stück, bekannte Ware landet an ihrem Platz
+- Einkäufe per Barcode ein- und ausbuchen: Jeder Scan zählt ein Stück, bekannte Ware landet an ihrem Platz und wird beim Entnehmen überall gefunden
 - Neue Ware mit Name, Bild und Schlagwörtern aus [Open Food Facts](https://de.openfoodfacts.org), oder erst fotografieren und später benennen
 - Nachbestellliste für Artikel, bei denen du einen Mindestbestand einträgst
 - Startseite mit Nachbestellliste, letzten Buchungen und Orten als Baum, für Handy, Tablet und Rechner

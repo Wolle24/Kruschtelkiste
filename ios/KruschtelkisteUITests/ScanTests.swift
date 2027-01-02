@@ -12,12 +12,16 @@ final class ScanTests: AppTest {
         app.alerts.buttons["Buchen"].tap()
     }
 
+    private func choose(_ title: String, _ place: String) {
+        see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch).tap()
+        see(app.buttons[place]).tap()
+    }
+
     func testShopNameAndTake() {
         if app.textFields["Adresse, z. B. lager.example.de"].waitForExistence(timeout: 5) { signIn() }
         see(app.tabBars.buttons["Scannen"]).tap()
         see(app.buttons["Einkauf"]).tap()
-        see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Neues kommt nach'")).firstMatch).tap()
-        see(app.buttons["Hobbyraum"]).tap()
+        choose("Neues kommt nach", "Hobbyraum")
         // The box of the test server holds this one already, so it goes there and not into the room.
         enter("4001724819004")
         see(app.buttons["4 Stück"])
@@ -45,6 +49,26 @@ final class ScanTests: AppTest {
         shot("I Entnahme")
         see(app.buttons["Rückgängig"].firstMatch).tap()
         XCTAssertTrue(app.staticTexts["Quittengelee"].waitForNonExistence(timeout: 10))
+
+        // It lies in the room, so it is found there although the box is chosen.
+        choose("Zuerst aus", "Hobbyraum → Box 1")
+        enter("2000000000008")
+        see(app.buttons["0 Stück"])
+        see(app.buttons["Rückgängig"].firstMatch).tap()
+        XCTAssertTrue(app.staticTexts["Quittengelee"].waitForNonExistence(timeout: 10))
+        // With one more in the box, the scan takes that one, and the other place can be chosen afterwards.
+        see(app.buttons["Einkauf"]).tap()
+        enter("2000000000008")
+        see(app.staticTexts["Quittengelee"])
+        see(app.buttons["Entnahme"]).tap()
+        enter("2000000000008")
+        see(app.buttons["Woanders entnommen?"])
+        shot("J Woanders")
+        app.buttons["Woanders entnommen?"].tap()
+        see(app.buttons["Hobbyraum"]).tap()
+        see(app.buttons["Woanders entnommen?"])
+        see(app.buttons["0 Stück"])
+        shot("K Anderer Ort")
         // Later tests start from the first page.
         see(app.buttons["Öffnen"]).tap()
     }

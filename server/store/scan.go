@@ -112,20 +112,18 @@ func (s *Store) ScanIn(user, code string, place int64) (Scan, error) {
 	})
 }
 
-// ScanOut takes one piece from the place or anything in it, or from anywhere without a place.
+// ScanOut takes one piece, wherever it is. The place, if there is one, comes first, then anything in it,
+// then the rest of the house: whoever holds a thing in hand should not have to look for its place.
 func (s *Store) ScanOut(user, code string, place *int64) (Scan, error) {
 	return s.scan(user, code, func(tx *sql.Tx, item int64) (from int64, err error) {
-		query, args := "SELECT location_id FROM stock WHERE item_id = ? AND qty > 0", []any{item}
-		if place != nil {
-			query, args = inside+query+" AND location_id IN inside", []any{*place, item}
-		}
-		err = tx.QueryRow(query+" ORDER BY qty DESC, location_id LIMIT 1", args...).Scan(&from)
+		err = tx.QueryRow(inside+`SELECT location_id FROM stock WHERE item_id = ? AND qty > 0
+			ORDER BY location_id = ? DESC, location_id IN inside DESC, qty DESC, location_id LIMIT 1`, place, item, place).Scan(&from)
 		if errors.Is(err, sql.ErrNoRows) {
 			var name string
 			if err := tx.QueryRow("SELECT name FROM items WHERE id = ?", item).Scan(&name); err != nil {
 				return 0, err
 			}
-			return 0, Invalid(fmt.Sprintf("Von „%s“ ist hier laut Liste nichts mehr da.", name))
+			return 0, Invalid(fmt.Sprintf("Von „%s“ ist laut Liste nichts mehr da.", name))
 		}
 		return
 	}, func(_ string, qty float64) (float64, string) { return max(0, qty-1), "take" })

@@ -38,9 +38,12 @@ struct ScanView: View {
     private struct Line: Identifiable {
         struct ID: Hashable { let item: Int; let place: Int }
         var booking: Booking
+        let taken: Bool
         /// How many scans are in it.
         var scans = 1
         var id: ID { ID(item: booking.item.id, place: booking.path.last?.id ?? 0) }
+        /// The same thing can lie in several places, and the scan only guesses which one it came from.
+        var others: [Spot] { taken && booking.movement != nil ? booking.item.places.filter { $0.id != id.place } : [] }
     }
 
     private var place: Int? { session.places.contains { $0.id == stored } ? stored : nil }
@@ -132,7 +135,7 @@ struct ScanView: View {
     private var bookings: some View {
         List {
             Section {
-                Picker(mode == .buy ? "Neues kommt nach" : "Aus", selection: Binding { place ?? 0 } set: { stored = $0 }) {
+                Picker(mode == .buy ? "Neues kommt nach" : "Zuerst aus", selection: Binding { place ?? 0 } set: { stored = $0 }) {
                     Text(mode == .buy ? "Bitte wählen" : "Egal, woher").tag(0)
                     ForEach(TreeRow.rows(session.places)) { Text($0.path).tag($0.id) }
                 }
@@ -149,7 +152,8 @@ struct ScanView: View {
                 }
             } footer: {
                 Text(mode == .buy ? "Jeder Scan legt ein Stück dazu. Was hier oder weiter innen schon einen Platz hat, wird dort eingebucht."
-                                  : "Jeder Scan nimmt ein Stück heraus.")
+                                  : place == nil ? "Jeder Scan nimmt ein Stück heraus."
+                                  : "Jeder Scan nimmt ein Stück heraus. Liegt es dort nicht, wird es an seinem Platz ausgebucht.")
             }
             if !lines.isEmpty || busy {
                 Section {
@@ -193,6 +197,16 @@ struct ScanView: View {
                 }
                 .font(.subheadline)
                 .buttonStyle(.borderless)
+                if !line.others.isEmpty {
+                    Menu {
+                        ForEach(line.others) { spot in
+                            Button(Format.path(spot.path)) { take(line, from: spot.id) }
+                        }
+                    } label: {
+                        Label("Woanders entnommen?", systemImage: "arrow.triangle.swap")
+                    }
+                    .font(.subheadline)
+                }
             }
         }
     }
@@ -246,12 +260,16 @@ struct ScanView: View {
             return
         }
         guard take || place != nil else { throw Failure(text: "Bitte zuerst den Ort wählen, an den die Ware kommt.") }
-        struct Scan: Encodable { let code: String; let locationId: Int?; let take: Bool }
-        show(try await session.post("/scans", Scan(code: code, locationId: place, take: take)))
+        try await scan(code, at: place, take: take)
     }
 
-    private func show(_ booking: Booking) {
-        var line = Line(booking: booking)
+    private func scan(_ code: String, at place: Int?, take: Bool) async throws {
+        struct Scan: Encodable { let code: String; let locationId: Int?; let take: Bool }
+        show(try await session.post("/scans", Scan(code: code, locationId: place, take: take)), taken: take)
+    }
+
+    private func show(_ booking: Booking, taken: Bool) {
+        var line = Line(booking: booking, taken: taken)
         if let old = lines.first(where: { $0.id == line.id }) {
             line.scans = old.scans + 1
             line.booking.created = old.booking.created || booking.created
@@ -288,6 +306,18 @@ struct ScanView: View {
         }
     }
 
+    /// Books the last piece out of another place instead.
+    private func take(_ line: Line, from place: Int) {
+        guard let movement = line.booking.movement else { return }
+        Task {
+            await session.attempt {
+                try await session.send("POST", "/movements/\(movement)/undo")
+                lines.removeAll { $0.id == line.id }
+                try await scan(line.booking.item.item.code, at: place, take: true)
+            }
+        }
+    }
+
     /// Takes the photo for a scanned line, or puts away something without a barcode.
     private func keep(_ image: UIImage) {
         let line = target
@@ -304,7 +334,7 @@ struct ScanView: View {
                 await session.attempt { try await session.setPhoto(image, at: "/items/\(id)") }
                 let detail: ItemDetail = try await session.get("/items/\(id)")
                 let found: FoundItem = try await session.get("/items/\(id)")
-                show(Booking(item: found, path: found.places.first?.path ?? [], qty: 1, movement: detail.movements.first?.id, created: true, lookup: ""))
+                show(Booking(item: found, path: found.places.first?.path ?? [], qty: 1, movement: detail.movements.first?.id, created: true, lookup: ""), taken: false)
             }
         }
     }
